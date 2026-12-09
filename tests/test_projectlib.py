@@ -1,0 +1,263 @@
+"""Tests of the script's library. Run: python -m unittest discover -s tests"""
+
+from __future__ import annotations
+
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
+
+from projectlib import checks, docfile, hooks, paths, setup, state  # noqa: E402
+
+
+def git(cwd, *args):
+    subprocess.run(["git"] + list(args), cwd=cwd, check=True, capture_output=True, text=True)
+
+
+class Folder(unittest.TestCase):
+    def setUp(self):
+        self.root = os.path.realpath(tempfile.mkdtemp())
+        git(self.root, "init", "-q", "-b", "main")
+        git(self.root, "config", "user.email", "test@example.invalid")
+        git(self.root, "config", "user.name", "Test")
+        git(self.root, "config", "commit.gpgsign", "false")
+
+    def tearDown(self):
+        subprocess.run(["git", "worktree", "prune"], cwd=self.root, capture_output=True)
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    def write(self, relative, text):
+        docfile.write(os.path.join(self.root, relative), text)
+
+
+class DocfileTest(unittest.TestCase):
+    def test_value_ignores_comments(self):
+        text = "# X\n\n<!-- Mode: Design -->\nMode: Problem\n"
+        self.assertEqual(docfile.value(text, "Mode"), "Problem")
+
+    def test_set_value_replaces_outside_comment(self):
+        text = "# X\n<!-- Build: none -->\nBuild: none\n"
+        changed = docfile.set_value(text, "Build", "running")
+        self.assertIn("Build: running", changed)
+        self.assertIn("<!-- Build: none -->", changed)
+
+    def test_set_value_adds_missing_key(self):
+        self.assertEqual(docfile.set_value("# X\n\nA: 1\n", "B", "2"), "# X\n\nB: 2\nA: 1\n")
+
+    def test_items_skip_none_and_keep_details(self):
+        body = "\n- none\n"
+        self.assertEqual(docfile.items(body), [])
+        body = "\n- Q1: a?\n  - Context: c\n- Q2: b?\n"
+        self.assertEqual(docfile.items(body), ["Q1: a?\n- Context: c", "Q2: b?"])
+
+
+class StateTest(Folder):
+    def started(self):
+        setup.init_work(self.root)
+        setup.init_git(self.root)
+        self.write("CLAUDE.md", "project version: %s\n" % paths.plugin_version())
+
+    def test_no_project(self):
+        info = state.collect(self.root)
+        self.assertEqual(state.next_steps(info), ["new project: set it up and start in Problem"])
+
+    def test_fresh_project_continues_in_mode(self):
+        self.started()
+        info = state.collect(self.root, "ok")
+        self.assertEqual(state.next_steps(info), ["continue in mode Problem"])
+
+    def test_order_of_next_steps(self):
+        self.started()
+        build = paths.work(self.root, "BUILD.md")
+        text = docfile.read(build)
+        text = docfile.set_value(text, "Build", "stopped")
+        text = docfile.set_value(text, "Stopped for", "Q4")
+        docfile.write(build, text)
+        os.makedirs(paths.work(self.root, "clarify", "save-format"))
+        self.write(".project/work/clarify/save-format/result.md", "# Result\n")
+        stat = paths.work(self.root, "STATE.md")
+        docfile.write(stat, docfile.set_value(docfile.read(stat), "Waiting for client", "Q3"))
+        steps = state.next_steps(state.collect(self.root, "ok"))
+        self.assertEqual(
+            steps,
+            ["build stopped: Q4", "clarification results arrived: save-format", "pending decision: Q3"],
+        )
+
+    def test_stale_heartbeat_means_interrupted(self):
+        self.started()
+        build = paths.work(self.root, "BUILD.md")
+        text = docfile.set_value(docfile.read(build), "Build", "running")
+        text = docfile.set_value(text, "Heartbeat", "2000-01-01T00:00:00Z")
+        docfile.write(build, text)
+        steps = state.next_steps(state.collect(self.root, "ok"))
+        self.assertTrue(steps[0].startswith("build interrupted"))
+
+    def test_done_with_checks_goes_to_check(self):
+        self.started()
+        build = paths.work(self.root, "BUILD.md")
+        text = docfile.set_value(docfile.read(build), "Build", "done")
+        text = text.replace("## Open manual checks\n", "## Open manual checks\n\n- UI-04 (03): looks right\n", 1)
+        docfile.write(build, text.replace("\n- none\n", "\n", 2))
+        self.assertIn("check: open manual checks", state.next_steps(state.collect(self.root, "ok")))
+
+    def test_older_project_version_asks_for_upgrade(self):
+        self.started()
+        self.write("CLAUDE.md", "project version: 0.0.1\n")
+        steps = state.next_steps(state.collect(self.root, "ok"))
+        self.assertTrue(steps[0].startswith("upgrade"))
+
+    def test_backlog_counts(self):
+        self.started()
+        self.write(".project/BACKLOG.md", "# B\n\n- [ ] bug: api: x\n- [ ] bug: ui: y\n- [ ] minor: ui: z\n")
+        self.assertEqual(state.backlog_counts(self.root)["bug"], 2)
+
+
+class InitTest(Folder):
+    def test_init_is_repeatable_and_ends_on_plan_branch(self):
+        setup.init_work(self.root)
+        setup.init_git(self.root)
+        self.assertEqual(setup.init_work(self.root), [])
+        self.assertEqual(setup.init_git(self.root), [])
+        branch = subprocess.run(["git", "branch", "--show-current"], cwd=self.root,
+                                capture_output=True, text=True).stdout.strip()
+        self.assertEqual(branch, paths.PLAN_BRANCH)
+        self.assertIn(".project/work/", docfile.read(os.path.join(self.root, ".gitignore")))
+
+    def test_build_worktree_and_main_root_from_it(self):
+        setup.init_work(self.root)
+        setup.init_git(self.root)
+        path = setup.build_worktree(self.root, "1")
+        self.assertEqual(setup.build_worktree(self.root, "1"), path)
+        self.assertEqual(os.path.normcase(paths.main_root(path)), os.path.normcase(self.root))
+
+
+class ChecksTest(Folder):
+    REQUIREMENTS = (
+        "# R\n\n## Milestone 1\n\n### A (`AUTH`)\n\n"
+        "- AUTH-01 user can log in (goal 1) [e2e]\n  - Accepted when: the start page shows the name\n"
+        "- AUTH-02 user can log out (goal 1) [unit]\n"
+        "- DOC-01 every command is described [unit]\n\n"
+        "## Later\n\n- AUTH-03 two factors\n"
+    )
+    ROADMAP = (
+        "# R\n\n## Milestone 1: first\n\n"
+        "- [ ] 01 Skeleton. Requirements: AUTH-01.\n      Success criteria:\n      1. a\n      2. b\n"
+        "- [ ] 02 Logout. Requirements: AUTH-01, AUTH-03.\n      Success criteria:\n      1. a\n\n"
+        "## Later\n\n- something\n"
+    )
+
+    def test_requirements_and_roadmap_problems(self):
+        self.write(".project/REQUIREMENTS.md", self.REQUIREMENTS)
+        self.write(".project/ROADMAP.md", self.ROADMAP)
+        problems = checks.check_plan(self.root)
+        joined = "\n".join(problems)
+        self.assertIn("AUTH-02 has no 'Accepted when:'", joined)
+        self.assertIn("phase 02 has 1 success criteria", joined)
+        self.assertIn("phase 02 names AUTH-03", joined)
+        self.assertIn("AUTH-01 is in several phases: 01, 02", joined)
+        self.assertIn("AUTH-02 is in no phase", joined)
+        self.assertIn("SPEC.md is missing", joined)
+
+    def test_idea_placeholders_and_sections(self):
+        self.write(".project/IDEA.md", "# IDEA: x\n\n## Idea\n\n<The idea>\n")
+        problems = checks.check_idea(self.root)
+        self.assertIn("IDEA.md: placeholder left: <The idea>", problems)
+        self.assertIn("IDEA.md: section 'Goals' is missing", problems)
+
+    def test_check_tests_finds_missing_names(self):
+        phase = paths.work(self.root, "phases", "01")
+        docfile.write(os.path.join(phase, "TESTS.md"),
+                      "| Requirement | Behaviour | Level | Test | Plan |\n|---|---|---|---|---|\n"
+                      "| AUTH-01 | logs in | e2e | tests/auth_test.py: TestAuth/AUTH_01_Login | 01-01 |\n"
+                      "| AUTH-02 | logs out | unit | tests/auth_test.py: TestAuth/AUTH_02_Logout | 01-01 |\n")
+        self.write("tests/auth_test.py", "def test_AUTH_01_Login(): pass\n")
+        self.assertEqual(checks.check_tests(phase, self.root),
+                         ["AUTH-02: AUTH_02_Logout not found in tests/auth_test.py"])
+
+    def test_check_tests_without_rows_fails(self):
+        phase = paths.work(self.root, "phases", "02")
+        os.makedirs(phase)
+        self.assertEqual(len(checks.check_tests(phase, self.root)), 1)
+
+    def test_next_id(self):
+        self.write(".project/work/STATE.md", "- Q2: a\n<!-- Q9 example -->\n")
+        self.write(".project/work/BUILD.md", "- Q5 (phase 03): b\n")
+        self.write(".project/ROADMAP.md", "Done: phases 01-05, F1-F2; tag milestone-1\n- [ ] F3 Fixes\n")
+        self.assertEqual(checks.next_id(self.root, "Q"), "Q6")
+        self.assertEqual(checks.next_id(self.root, "F"), "F4")
+        self.assertEqual(checks.next_id(self.root, "B"), "B1")
+
+
+class HooksTest(Folder):
+    def event(self, **extra):
+        data = {"session_id": "s1", "cwd": self.root}
+        data.update(extra)
+        return data
+
+    def test_unregistered_session_is_not_guarded(self):
+        self.assertIsNone(hooks.guard(self.event(tool_input={"file_path": "src/a.py"})))
+
+    def test_team_lead_may_write_documents_but_no_code(self):
+        setup.init_work(self.root)
+        hooks.prompt(self.event(prompt="/project:plan let's go"))
+        self.assertIsNone(hooks.guard(self.event(tool_input={"file_path": ".project/SPEC.md"})))
+        denied = hooks.guard(self.event(tool_input={"file_path": os.path.join(self.root, "src", "a.py")}))
+        self.assertEqual(denied["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.assertIsNone(hooks.guard(self.event(agent_id="a1", tool_input={"file_path": "src/a.py"})))
+
+    def test_files_outside_the_checkout_are_not_guarded(self):
+        setup.init_work(self.root)
+        hooks.prompt(self.event(prompt="/project:build"))
+        outside = os.path.join(tempfile.gettempdir(), "scratch.txt")
+        self.assertIsNone(hooks.guard(self.event(tool_input={"file_path": outside})))
+
+    def test_clarify_writes_only_its_result(self):
+        setup.init_work(self.root)
+        hooks.post(self.event(tool_name="Skill", tool_input={"skill": "project:clarify"}))
+        self.assertIsNone(hooks.guard(self.event(tool_input={"file_path": ".project/work/clarify/x/result.md"})))
+        self.assertIsNotNone(hooks.guard(self.event(tool_input={"file_path": ".project/SPEC.md"})))
+
+    def test_budget_warns_once_per_level(self):
+        setup.init_work(self.root)
+        hooks.prompt(self.event(prompt="/project:plan"))
+        transcript = os.path.join(self.root, "t.jsonl")
+        usage = {"input_tokens": 10, "cache_creation_input_tokens": 1000, "cache_read_input_tokens": 260000}
+        with open(transcript, "w", encoding="utf-8") as f:
+            f.write(json.dumps({"type": "user"}) + "\n")
+            f.write(json.dumps({"type": "assistant", "message": {"usage": usage}}) + "\n")
+        first = hooks.post(self.event(tool_name="Read", transcript_path=transcript))
+        self.assertIn("261k", first["hookSpecificOutput"]["additionalContext"])
+        self.assertIsNone(hooks.post(self.event(tool_name="Read", transcript_path=transcript)))
+
+    def test_end_removes_marker_and_compact_resets_levels(self):
+        setup.init_work(self.root)
+        hooks.prompt(self.event(prompt="/project:plan"))
+        answer = hooks.compact(self.event())
+        self.assertIn("skills/plan/SKILL.md", answer["hookSpecificOutput"]["additionalContext"])
+        hooks.end(self.event())
+        self.assertIsNone(hooks.read_marker(self.root, "s1"))
+
+    def test_write_keeps_other_settings_and_reports_ok(self):
+        self.write(".claude/settings.local.json", json.dumps({"permissions": {"allow": ["Bash(ls)"]}}))
+        self.assertEqual(hooks.status(self.root), "missing")
+        hooks.write(self.root)
+        hooks.write(self.root)
+        with open(hooks.settings_path(self.root), encoding="utf-8") as f:
+            settings = json.load(f)
+        self.assertEqual(settings["permissions"], {"allow": ["Bash(ls)"]})
+        self.assertEqual(len(settings["hooks"]["PreToolUse"]), 1)
+        self.assertEqual(hooks.status(self.root), "ok")
+
+    def test_run_never_fails(self):
+        self.assertEqual(hooks.run("guard", io.StringIO("not json")), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
