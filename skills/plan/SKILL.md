@@ -42,16 +42,21 @@ Its commands are listed with `help`; the ones used here are `state`,
 2. Act on the `Next:` lines in their order, before the client's own topic,
    and say in one line each what you take up and why:
    - `new project`: run `init` (work folder, ignore rules, git with `main`
-     and the planning branch `project/plan`); copy from `templates/` (two
+     and the planning branch `project/plan`). If it reports that the
+     repository has no branch `main`, ask the client whether to rename the
+     current branch as it says, and run `init` again. Copy from `templates/` (two
      folders above this skill folder) `project-CLAUDE.md` to `CLAUDE.md` in
      the root, or append it under `## Project rules` to an existing one,
      with `project version:` set to `version` of
      `.claude-plugin/plugin.json`, and `DECISIONS.md` and `BACKLOG.md` to
      `.project/`; run `hooks write`. Tell the client in one line that the
      hooks take effect from the next session. Then start in Problem.
-   - `project rules missing` or `upgrade`: follow `references/upgrade.md`.
+   - `project rules missing`: copy the project CLAUDE.md as for a new
+     project.
+   - `upgrade`: follow `references/upgrade.md`.
    - `hooks`: run `hooks write`; they take effect from the next session.
-   - `build stopped` or `build interrupted`: see "While the team builds".
+   - `build stopped`, `build interrupted` or `build: phases … wait`: see
+     "While the team builds".
    - `merge`: see "While the team builds".
    - `clarification results arrived`: work each in (see "Questions").
    - `pending decision`: ask it again, unless the client's message answers
@@ -160,13 +165,18 @@ milestone, a wish, a finding.
   from this one; otherwise abort the merge and say so.
 - Questions in BUILD.md: show them at the start of the turn. `Blocking:
   no` ones the team built reversibly; ask them when the client has time.
-  Answers go to DECISIONS.md and to the documents; a changed requirement
-  reaches Build at its next phase boundary.
+  Answers go to DECISIONS.md with `Q: Q<n>` and to the documents; Build
+  removes the question at its next start or phase boundary, and switches
+  from its variant there if the client chose another option.
 - `build stopped`: show what it stopped for, take the answer or the
   client's step (a tool installed, a key provided), record it, and tell the
-  client to start `/project:build` again in its session. `build
+  client to start `/project:build` again in its session. `check: build
+  waits for manual checks`: do Check for those checks first. `build
   interrupted`: the Build session ended without finishing; tell the client
-  to start `/project:build` in a new session, which resumes.
+  to start `/project:build` in a new session, which resumes. `build:
+  phases … wait`: the milestone is approved and has phases Build has not
+  built yet (also fixes from Check); tell the client to start
+  `/project:build` in a new session.
 
 ## Handover
 

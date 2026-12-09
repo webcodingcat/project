@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 
 from . import docfile, paths
@@ -54,6 +55,11 @@ def init_git(root: str) -> list[str]:
         paths.git(["add", "--"] + files, root, check=True)
         paths.git(["commit", "-m", "Start the project"], root, check=True)
         done.append("first commit on main")
+    if paths.git(["rev-parse", "--verify", "--quiet", "main"], root).returncode != 0:
+        current = paths.git(["branch", "--show-current"], root).stdout.strip()
+        raise SystemExit("the repository has no branch main (it is on %s); rename it with "
+                         "`git branch -m %s main` on the client's yes, then run init again"
+                         % (current or "a detached HEAD", current or "<branch>"))
     if paths.git(["rev-parse", "--verify", "--quiet", paths.PLAN_BRANCH], root).returncode != 0:
         paths.git(["branch", paths.PLAN_BRANCH, "main"], root, check=True)
         done.append("branch " + paths.PLAN_BRANCH)
@@ -66,6 +72,17 @@ def init_git(root: str) -> list[str]:
     return done
 
 
+def reset_build(root: str, milestone: str) -> bool:
+    """A fresh BUILD.md when it still describes another milestone."""
+    path = paths.work(root, "BUILD.md")
+    if docfile.value(docfile.read(path), "Milestone") == milestone:
+        return False
+    with open(os.path.join(paths.TEMPLATES, "BUILD.md"), encoding="utf-8") as f:
+        text = f.read()
+    docfile.write(path, docfile.set_value(text, "Milestone", milestone))
+    return True
+
+
 def build_worktree(root: str, milestone: str) -> str:
     """Build's worktree on project/milestone-<n>, created from main if missing."""
     branch = "project/milestone-%s" % milestone
@@ -74,8 +91,11 @@ def build_worktree(root: str, milestone: str) -> str:
         paths.git(["branch", branch, "main"], root, check=True)
     if os.path.isdir(path):
         current = paths.git(["branch", "--show-current"], path).stdout.strip()
-        if current != branch:
-            raise SystemExit("the worktree %s is on %s, not on %s" % (path, current or "a detached HEAD", branch))
+        # an interrupted run leaves it on a phase or plan branch; Build resumes there
+        resumable = current.startswith("project/phase-") or re.match(r"project/([0-9]{2,}|[FB]\d+)-\d+$", current)
+        if current != branch and not resumable:
+            raise SystemExit("the worktree %s is on %s, not on %s or a branch of its phases"
+                             % (path, current or "a detached HEAD", branch))
         return path
     result = paths.git(["worktree", "add", path, branch], root)
     if result.returncode != 0:

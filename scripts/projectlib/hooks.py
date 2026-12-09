@@ -12,13 +12,12 @@ and exits 0. Only the guard denies, and only by its JSON answer.
 
 from __future__ import annotations
 
-import datetime
 import json
 import os
 import re
 import sys
 
-from . import docfile, paths
+from . import docfile, paths, state
 
 MARK = "project.py\" hook "
 SKILLS = ("plan", "build", "clarify")
@@ -26,7 +25,7 @@ WARN_TOKENS = int(os.environ.get("PROJECT_CONTEXT_WARN", "250000"))
 HANDOVER_TOKENS = int(os.environ.get("PROJECT_CONTEXT_HANDOVER", "300000"))
 TAIL_BYTES = 256 * 1024
 HEARTBEAT_SECONDS = 60
-TEAM_LEAD_FILES = ("CLAUDE.md", ".gitignore", ".gitattributes", ".env.example",
+TEAM_LEAD_FILES = ("CLAUDE.md", "LICENSE", ".gitignore", ".gitattributes", ".env.example",
                    ".claude/settings.json", ".claude/settings.local.json")
 
 
@@ -280,20 +279,17 @@ def post(event: dict) -> dict | None:
 
 
 def heartbeat(root: str) -> None:
-    """Stamp BUILD.md while Build runs, at most once a minute; also from its agents."""
-    path = paths.work(root, "BUILD.md")
-    text = docfile.read(path)
-    if docfile.value(text, "Build") != "running":
+    """Stamp Build's heartbeat file, at most once a minute; also from its agents.
+
+    A file of its own, so the hooks of parallel agents never rewrite BUILD.md
+    while the Build session writes it.
+    """
+    if docfile.value(docfile.read(paths.work(root, "BUILD.md")), "Build") != "running":
         return
-    now = datetime.datetime.now(datetime.timezone.utc)
-    last = docfile.value(text, "Heartbeat") or ""
-    try:
-        previous = datetime.datetime.strptime(last, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
-        if (now - previous).total_seconds() < HEARTBEAT_SECONDS:
-            return
-    except ValueError:
-        pass
-    docfile.write(path, docfile.set_value(text, "Heartbeat", now.strftime("%Y-%m-%dT%H:%M:%SZ")))
+    previous = state.read_heartbeat(root)
+    if previous and (state.now() - previous).total_seconds() < HEARTBEAT_SECONDS:
+        return
+    state.write_heartbeat(root)
 
 
 # ---------------------------------------------------------------- other events

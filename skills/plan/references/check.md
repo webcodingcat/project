@@ -19,11 +19,13 @@ One check at a time:
 2. Show the steps and what should happen, briefly: "This is what should
    happen. Does it?"
 3. Take the answer in the client's words: "fits" (or nothing) fits;
-   "skip" stays open; "not now, because …" stays open with the reason as
-   a note in `CHECKS.md`; a description of something different is a
-   finding; "would be nice if …" is a wish.
-4. Write the result into `CHECKS.md` at once: `Result: fits`, or the note,
-   or `Result: does not fit, see F<n>` for a finding.
+   "skip" stays open; "not now, because …" stays open with the reason; a
+   description of something different is a finding; "would be nice if …"
+   is a wish.
+4. Write the result into `CHECKS.md` at once: `Result: fits`, `Result:
+   open (not now: <reason>)`, or `Result: does not fit, see F<n>` for a
+   finding. A check that does not fit stays open in `state` until the F
+   phase has written its new check.
 
 A milestone that changed start-up, migration or seed code gets one extra
 check first: start from scratch and see that it comes up with real data.
@@ -52,14 +54,15 @@ goes:
 ## Feedback phases
 
 Defects go into one phase `- [ ] F<n> Fixes from check` (`next-id F`)
-in ROADMAP.md, in the milestone's section after its last phase: Build
-picks it up as the next phase. Under the entry, one line per finding with
+in ROADMAP.md, in the milestone's section: after its last phase, or, when
+Build stopped for the checks of a phase, right after that phase, so later
+phases build on the fix. Build picks it up as the next phase. Under the entry, one line per finding with
 what the client did, what happened, what the requirement expects and its
 ID; the planner of that phase reads them from there. Add to an F phase
 that has not started rather than opening another.
 
 Commit ROADMAP.md on `project/plan` and tell the client to start
 `/project:build` again in a new session for the fixes; it merges
-`project/plan` first and builds the F phase like any other, then asks for
-the checks of what it fixed. The milestone is accepted when no check is
+`project/plan` first and builds the F phase like any other, and writes a
+new check for every `manual` requirement it fixed. The milestone is accepted when no check is
 open and no finding waits; then go on to Delivery.

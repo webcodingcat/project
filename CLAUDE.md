@@ -80,7 +80,8 @@ docs/design.md           the design as discussed
 | `.project/OPTIONS.md` | Parallel agents, manual checks | conversation |
 | `.project/EXPERIMENTS.md` | Facts checked by experiment, with evidence | both |
 | `.project/work/STATE.md` | Mode, approval, pending decision, questions, threads | conversation |
-| `.project/work/BUILD.md` | Build's status, heartbeat, questions for the client | Build (heartbeat: a hook) |
+| `.project/work/BUILD.md` | Build's status and questions for the client | Build |
+| `.project/work/heartbeat` | Time of Build's last tool call or its agents' | a hook |
 | `.project/work/phases/<id>/` | PLAN, TESTS, RESEARCH, CHECKS, reports | Build and its agents; the conversation writes `Result:` in CHECKS |
 | `.project/work/clarify/<topic>/` | brief, result | conversation, clarification |
 | `.project/work/experiments/`, `prototype/`, `sessions/` | Scratch, prototype, hook markers | agents, hooks |
@@ -118,8 +119,11 @@ stored, split by writer (STATE.md, BUILD.md), and `project.py state`
 derives the rest: arrived clarification results (a `result.md`), open
 manual checks (`Result: open` in a CHECKS.md), a due upgrade (`project
 version:`), whether Build is alive (a heartbeat younger than 30 minutes),
-phases waiting for Build, a milestone branch not merged into
-`project/plan`, the backlog per severity. It prints `Next:` lines in a
+phases of the approved milestone waiting for Build, a milestone branch not
+merged into `project/plan`, the backlog per severity. BUILD.md counts only
+while its milestone is the one `Approved:` names: after Delivery it is
+ignored, and Build starts the next milestone with a fresh one, so the
+conversation never writes Build's file. It prints `Next:` lines in a
 fixed order, which every turn of the conversation acts on first.
 
 Open manual checks were first a list in BUILD.md; then the conversation
@@ -190,7 +194,9 @@ state as after any break. The step into Build is always one.
   lead's writes outside `.project/` and its rule files, the clarification
   session's outside its folder, and Build's questions; `post` also stamps
   Build's heartbeat (once a minute, also from its agents, so a long agent
-  run does not look like a dead session) and measures the context of the
+  run does not look like a dead session; into a file of its own, so the
+  hooks of parallel agents never rewrite BUILD.md while Build writes it)
+  and measures the context of the
   conversation and clarification; `compact` tells the session to read its
   skill and the state again; `end` removes the marker.
 - A hook command is one fixed string for every OS and the interpreter's
@@ -269,7 +275,7 @@ frontmatter of skills and agents by hand.
   `references/`.
 - Terms in the templates are keys the skills, agents and the script search
   for (`Mode:`, `Approved:`, `Waiting for client:`, `Build:`,
-  `Heartbeat:`, `Stopped for:`, `Result:`, `Accepted when:`, `Blocking:`,
+  `Stopped for:`, `Result:`, `Accepted when:`, `Blocking:`,
   `In clarification:`, `Q<n>`, `F<n>`, `B<n>`, `Requirements:`,
   `Success criteria:`, `Stops for: manual check`, `project version:`,
   section names). Whoever renames one changes it everywhere, the script

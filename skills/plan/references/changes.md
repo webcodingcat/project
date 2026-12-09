@@ -39,8 +39,10 @@ When a target vision item or a wish should be built and the last
 milestone is delivered: move or write its requirements in REQUIREMENTS.md
 under `## Milestone <n>`, add `## Milestone <n>: <title>` with its phases
 to ROADMAP.md before "Later", remove the item from "Later", fill
-"Coverage", and go through Elaboration again. A milestone not delivered
-yet is finished first; a wish for it is a phase of it.
+"Coverage", and go through Elaboration again. It may be planned while the
+current milestone is built; it is approved, and Build starts it, only
+after the current one is delivered. A wish for the current milestone is a
+phase of it.
 
 ## The backlog
 

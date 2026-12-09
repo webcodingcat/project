@@ -61,8 +61,9 @@ approval; name it in one line. Ask once.
    milestone branch stays for later fixes.
 7. Delete the stray files the client agreed to, and
    `.project/work/experiments/` if it exists.
-8. Reset BUILD.md for the next milestone: `set build Build none`, `set
-   build Milestone -`, `set build Branch -`, `set build Phase -`.
+8. `set state Approved no`. BUILD.md stays as it is: `state` ignores it
+   once its milestone is no longer approved, and Build starts the next
+   milestone with a fresh one.
 
 ## 5. Publish
 
@@ -84,5 +85,5 @@ them. Follow the section "Release" of SPEC.md, from `main`:
 
 At most five lines: what reached `main`, the version and where it was
 published, what was kept and why. Then back to Problem: the next
-milestone, the backlog (`changes.md`), or nothing if the project is done.
-Set `Mode` and `Approved: no`.
+milestone, the backlog (`changes.md`), or nothing if the project is done;
+`set state Mode Problem`.

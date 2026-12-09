@@ -21,8 +21,9 @@ in SPEC.md.
 
 ## Experiments
 
-- Write experiments to `.project/work/experiments/<topic>/` of the main
-  checkout and nowhere else. Change no other project file.
+- Write experiments to `experiments/<topic>/` in the work folder whose
+  absolute path you get (`.project/work/` of the main checkout) and
+  nowhere else. Change no other project file.
 - The folder is scratch space. The main session deletes it once every check
   is settled, and only your result survives, in `EXPERIMENTS.md`. So do not
   delete the folder yourself (a check may still wait for the client), but

@@ -8,7 +8,9 @@ works from the main checkout or from a worktree of it.
   init                        work folder, state files, ignore rules, git, project/plan
   paths                       main checkout, work folder, Build's worktree, plugin
   set <state|build> <Key> <value...>
-                              set a `Key: value` line; `Heartbeat now` stamps the time
+                              set a `Key: value` line
+  heartbeat                   stamp Build's heartbeat (hooks do it while Build works)
+  reset-build <milestone>     a fresh BUILD.md when it describes another milestone
   next-id <Q|F|B>             the next free number
   check-docs                  mechanical checks of IDEA, REQUIREMENTS, SPEC, ROADMAP
   check-tests <phase folder>  every row of TESTS.md has its test in the checkout
@@ -67,10 +69,16 @@ def main(argv) -> int:
     if command == "set" and len(args) >= 3 and args[0] in ("state", "build"):
         target = paths.work(root, "STATE.md" if args[0] == "state" else "BUILD.md")
         key, value = args[1], " ".join(args[2:])
-        if key == "Heartbeat" and value == "now":
-            value = state.now().strftime("%Y-%m-%dT%H:%M:%SZ")
         docfile.write(target, docfile.set_value(docfile.read(target), key, value))
         print("%s: %s" % (key, value))
+        return 0
+
+    if command == "heartbeat":
+        print(state.write_heartbeat(root))
+        return 0
+
+    if command == "reset-build" and len(args) == 1:
+        print("reset" if setup.reset_build(root, args[0]) else "BUILD.md is about milestone " + args[0])
         return 0
 
     if command == "next-id" and len(args) == 1 and args[0] in ("Q", "F", "B"):

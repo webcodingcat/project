@@ -32,8 +32,9 @@ level; a phase has two to five **success criteria**.
 
 `scripts/project.py` two folders above this skill folder; run it as
 `python <path> <command>` on Windows and `python3 <path> <command>`
-elsewhere. Used here: `state`, `paths`, `worktree <n>`, `set build <Key>
-<value>`, `next-id Q`, `check-tests <phase folder>`.
+elsewhere. Used here: `state`, `paths`, `worktree <n>`, `reset-build <n>`, `set
+build <Key> <value>`, `heartbeat`, `next-id Q`, `check-tests <phase
+folder>`.
 
 ## Keeping this session small
 
@@ -45,8 +46,11 @@ plan: the `planner` does, and every plan names what its agents read
 and the failures. Give agents references, not copies: the plan ID and the
 phase folder. Agents return a bounded result and write a full report to
 a file where they have one; read the report only on failure. Narrate a
-routine step in one or two lines. Start your own long runs in the
-background and wait for their notice.
+routine step in one or two lines. Wait for your own long runs (the full
+suite, the end-to-end tests) as the implementer does: in the background
+with the output in a file, polled in the foreground in calls of under ten
+minutes. A hook stamps the heartbeat at every tool call, so a session
+that only waits for a notice looks interrupted after 30 minutes.
 
 Keep what you write short: a DECISIONS.md entry has one sentence for
 `What` and one for `Why`; ARCHITECTURE.md holds what other components
@@ -58,13 +62,18 @@ build on, not how a component works inside.
    `/project:plan` when the project rules are missing or older than the
    plugin, or when `Approved:` in STATE.md names no milestone. The
    milestone number is the one it names.
-2. Run `worktree <n>`: Build's worktree on `project/milestone-<n>`. Enter
-   it with `EnterWorktree` and that path; the project asks for this
-   worktree, and everything below runs there. The work folder stays in the
-   main checkout; give agents its absolute path.
-3. `set build Build running`, `set build Milestone <n>`, `set build Branch
-   project/milestone-<n>`, `set build Stopped for -`. A hook keeps
-   `Heartbeat` current while this session or its agents work.
+2. Run `worktree <n>`: Build's worktree on `project/milestone-<n>`, or on
+   the phase or plan branch an interrupted run left it on. Enter it with
+   `EnterWorktree` and that path; the project asks for this worktree, and
+   everything below runs there. The work folder stays in the main
+   checkout; give agents its absolute path.
+3. `reset-build <n>` (a fresh BUILD.md when it still describes an earlier
+   milestone), then `set build Build running`, `set build Branch
+   project/milestone-<n>`, `set build Stopped for -`, and `heartbeat`.
+   Hooks keep the heartbeat current while this session or its agents
+   work. Before you merge in step 4, switch back to the milestone branch
+   if the worktree is on another; step 1 of "Per phase" switches to the
+   phase branch again.
 4. Merge the planning branch: `git merge --no-edit project/plan`. A
    conflict in a document: keep your parts (phase entries you built, the
    coverage, your decisions) from this side and the rest from
@@ -72,10 +81,13 @@ build on, not how a component works inside.
 5. Read the options in `.project/OPTIONS.md`; a missing file or line means
    `Parallel agents: 4` and `Manual checks: at the end`. The argument
    `parallel <n>` sets the first for this run.
-6. If BUILD.md lists questions with `Blocking: yes`, look in DECISIONS.md
-   for their answers (`Q: Q<n>`). An answered one: remove it from BUILD.md
-   and turn its plans marked `[!]` back to `[ ]`, adjusted to the answer.
-   One still open: stop again for it (see "Stopping").
+6. Look in DECISIONS.md for answers (`Q: Q<n>`) to the questions in
+   BUILD.md. An answered one is removed from BUILD.md. A blocking one:
+   turn its plans marked `[!]` back to `[ ]`, adjusted to the answer. A
+   non-blocking one whose answer differs from the variant built: plan the
+   switch as the first plan of the next phase. A blocking one still open:
+   stop again for it (see "Stopping"). If Build stopped for manual checks
+   and `state` still lists checks of that phase, stop again for them.
 7. If the section "Build and test commands" of the project CLAUDE.md is
    not filled, set up the project first (`references/scaffold.md`).
 8. If "Repository" in SPEC.md names a CI, read the last CI run of the
@@ -96,7 +108,8 @@ is not in git; agents get its absolute path.
    earlier run was interrupted: switch to `project/phase-<id>` and continue
    with the first plan not marked `[x]`, without planning or writing tests
    again.
-2. **Branch** `project/phase-<id in lower case>` from the milestone branch.
+2. **Branch** `project/phase-<id>` (`project/phase-03`,
+   `project/phase-F1`) from the milestone branch.
 3. **Look up.** Start the `planner` with the phase ID and the phase
    folder (step 1 of the agent). For a feedback or backlog phase, also
    give it the path of `references/feedback.md` or `references/backlog.md`
@@ -107,7 +120,8 @@ is not in git; agents get its absolute path.
    one shell command without reading them). A group marked `(experiment)`
    goes to the `feasibility-checker` with the phase ID and its group;
    write its result into EXPERIMENTS.md and delete
-   `.project/work/experiments/`. Run the check command of each tool it
+   `.project/work/experiments/`; give it the absolute path of the work
+   folder, where it writes its experiments. Run the check command of each tool it
    lists; a tool that is missing is a step of the client: stop for it.
 4. **Plan.** Continue the planner (step 2), or start it anew with the
    phase ID, the folder and `RESEARCH.md`. It writes `PLAN.md` and the
@@ -120,7 +134,9 @@ is not in git; agents get its absolute path.
    test files; parts of one component one after another. A row a writer
    thinks missing or wrong it reports, and you decide. Then run
    `check-tests <phase folder>` in this worktree: a row without its test
-   goes back to its writer; finding no test at all is a failure. Run the
+   goes back to its writer; finding no test at all is a failure, unless the
+   planner returned `Test rows: 0` (a phase of only `manual` or `none`
+   requirements, or of hardening and documentation); then skip this step. Run the
    new end-to-end tests once with the filter of their IDs and hand a test
    that fails for the wrong reason back. Commit all tests together: a
    worktree holds only what is committed.
@@ -166,8 +182,9 @@ is not in git; agents get its absolute path.
    (<requirement IDs>)`, and mark its requirements done in "Coverage".
    Commit. `set build Last finished phase <id>`. If "Repository" names a
    host, push the milestone branch, nothing else. Merge `project/plan`
-   again (step 4 of "At the start"): a change the client made while the
-   phase ran takes effect now. Report the phase in at most five lines.
+   again (step 4 of "At the start") and handle the answered questions
+   (step 6): a change the client made while the phase ran takes effect
+   now. Report the phase in at most five lines.
    Then go on with the next phase from step 1, reading the files again:
    what you remember of them is from before the close.
 
@@ -263,8 +280,8 @@ the code, while the code is fresh:
 
 Check the start command and the steps against what was built. A phase
 marked `Stops for: manual check` stops Build after its phase boundary
-when `Manual checks: wait` is set: stop as "Stopping" says, for the
-checks. With `at the end` it is closed like any other, recorded in
+when `Manual checks: wait` is set: stop as "Stopping" says, with `Stopped
+for` set to `manual checks of <id>`. With `at the end` it is closed like any other, recorded in
 DECISIONS.md as closed before its check, and its checks wait for Check.
 
 ## End of the milestone

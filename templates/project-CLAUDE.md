@@ -99,7 +99,8 @@ Nobody watches `/project:build`.
 - An agent commits only on the branch of its own plan.
 - `main` holds only released milestones. The main checkout stays on
   `project/plan`, where the conversation commits; Build works in its own
-  worktree on `project/milestone-<n>`, phases on `project/phase-<id>`.
+  worktree on `project/milestone-<n>`, phases on `project/phase-<id>`
+  (`project/phase-03`, `project/phase-F1`).
 
 ## Secrets
 

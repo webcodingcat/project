@@ -49,8 +49,8 @@ def questions(text: str, heading: str) -> list[dict]:
     for item in docfile.items(docfile.section(text, heading)):
         first = item.split("\n", 1)[0]
         match = re.match(r"(Q\d+)\b", first)
-        blocking = re.search(r"^Blocking:\s*yes", item, re.M) is not None
-        clarify = re.search(r"^In clarification:\s*(.+)$", item, re.M)
+        blocking = re.search(r"^(?:-\s*)?Blocking:\s*yes", item, re.M) is not None
+        clarify = re.search(r"^(?:-\s*)?In clarification:\s*(.+)$", item, re.M)
         result.append(
             {
                 "id": match.group(1) if match else "?",
@@ -81,16 +81,38 @@ def open_checks(root: str) -> list[str]:
         text = docfile.strip_comments(docfile.read(os.path.join(folder, phase, "CHECKS.md")))
         for block in re.split(r"^## ", text, flags=re.M)[1:]:
             result = re.search(r"^- Result:\s*(.*)$", block, re.M)
-            if result is None or result.group(1).strip().lower().startswith("open"):
+            if result is None or result.group(1).strip().lower().startswith(("open", "does not fit")):
                 found.append("%s (%s)" % (block.split()[0], phase))
     return found
 
 
-def open_phases(root: str) -> list[str]:
-    """Unchecked phases in ROADMAP.md of the main checkout, outside "Later"."""
+def open_phases(root: str, milestone: str | None) -> list[str]:
+    """Unchecked phases of one milestone's section in ROADMAP.md of the main checkout."""
+    if not milestone:
+        return []
     text = docfile.strip_comments(docfile.read(paths.project(root, "ROADMAP.md")))
-    text = re.split(r"^## Later", text, maxsplit=1, flags=re.M)[0]
-    return re.findall(r"^- \[ \] ([0-9]{2,}|[FB]\d+) ", text, re.M)
+    match = re.search(r"^## Milestone " + re.escape(milestone) + r"\b.*$", text, re.M)
+    if not match:
+        return []
+    body = text[match.end():]
+    end = re.search(r"^## ", body, re.M)
+    body = body[: end.start()] if end else body
+    return re.findall(r"^- \[ \] ([0-9]{2,}|[FB]\d+) ", body, re.M)
+
+
+def approved_milestone(value: str | None) -> str | None:
+    match = re.match(r"milestone\s+(\d+)", (value or "").strip(), re.I)
+    return match.group(1) if match else None
+
+
+def read_heartbeat(root: str) -> datetime.datetime | None:
+    return parse_time(docfile.read(paths.work(root, "heartbeat")).strip())
+
+
+def write_heartbeat(root: str) -> str:
+    stamp = now().strftime("%Y-%m-%dT%H:%M:%SZ")
+    docfile.write(paths.work(root, "heartbeat"), stamp + "\n")
+    return stamp
 
 
 def backlog_counts(root: str) -> dict:
@@ -117,8 +139,11 @@ def milestone_not_merged(root: str, branch: str | None) -> bool:
 def collect(root: str, hooks_status: str = "unknown") -> dict:
     state_text = docfile.read(paths.work(root, "STATE.md"))
     build_text = docfile.read(paths.work(root, "BUILD.md"))
-    heartbeat = parse_time(docfile.value(build_text, "Heartbeat"))
+    heartbeat = read_heartbeat(root)
+    approved = approved_milestone(docfile.value(state_text, "Approved"))
     build = docfile.value(build_text, "Build") or "none"
+    if build != "none" and docfile.value(build_text, "Milestone") != approved:
+        build = "none"  # what BUILD.md says is about a milestone no longer approved
     alive = None
     if build == "running":
         alive = heartbeat is not None and (now() - heartbeat).total_seconds() < STALE_MINUTES * 60
@@ -132,6 +157,7 @@ def collect(root: str, hooks_status: str = "unknown") -> dict:
         "hooks": hooks_status,
         "mode": docfile.value(state_text, "Mode") or "Problem",
         "approved": docfile.value(state_text, "Approved") or "no",
+        "approved_milestone": approved,
         "waiting": docfile.value(state_text, "Waiting for client") or "none",
         "questions": questions(state_text, "Questions"),
         "build": build,
@@ -143,7 +169,7 @@ def collect(root: str, hooks_status: str = "unknown") -> dict:
         "stopped_for": docfile.value(build_text, "Stopped for") or "-",
         "build_questions": questions(build_text, "Questions for the client"),
         "checks": open_checks(root),
-        "open_phases": open_phases(root),
+        "open_phases": open_phases(root, approved),
         "results": arrived_results(root),
         "backlog": backlog_counts(root),
         "merge_due": milestone_not_merged(root, docfile.value(build_text, "Branch")),
@@ -164,7 +190,9 @@ def next_steps(info: dict) -> list[str]:
         )
     if info["hooks"] in ("missing", "outdated"):
         steps.append("hooks: " + info["hooks"] + ", write them again")
-    if info["build"] == "stopped":
+    if info["build"] == "stopped" and info["stopped_for"].startswith("manual checks") and info["checks"]:
+        steps.append("check: build waits for manual checks: " + ", ".join(info["checks"]))
+    elif info["build"] == "stopped":
         steps.append("build stopped: " + info["stopped_for"])
     elif info["build"] == "running" and info["build_alive"] is False:
         steps.append("build interrupted: no heartbeat for %d minutes, restart it" % STALE_MINUTES)
@@ -174,12 +202,13 @@ def next_steps(info: dict) -> list[str]:
         steps.append("clarification results arrived: " + ", ".join(info["results"]))
     if info["waiting"] not in ("none", "-", ""):
         steps.append("pending decision: " + info["waiting"])
-    if info["build"] == "done" and info["open_phases"] and not info["merge_due"]:
-        steps.append("build: phases %s wait, start /project:build" % ", ".join(info["open_phases"]))
-    elif info["build"] in ("done", "none", "-") and info["checks"]:
+    if info["build"] in ("done", "none") and info["open_phases"] and not info["merge_due"]:
+        steps.append("build: phases %s of milestone %s wait, start /project:build"
+                     % (", ".join(info["open_phases"]), info["approved_milestone"]))
+    elif info["build"] in ("done", "none") and info["checks"]:
         steps.append("check: open manual checks: " + ", ".join(info["checks"]))
     elif info["build"] == "done":
-        steps.append("delivery: milestone built and checked")
+        steps.append("delivery: milestone %s built and checked" % info["approved_milestone"])
     if not steps or all(s.startswith(("hooks", "merge")) for s in steps):
         steps.append("continue in mode " + info["mode"])
     return steps

@@ -73,50 +73,85 @@ class StateTest(Folder):
         info = state.collect(self.root, "ok")
         self.assertEqual(state.next_steps(info), ["continue in mode Problem"])
 
+    def building(self, status, **keys):
+        """Milestone 1 approved and Build in the given status."""
+        stat = paths.work(self.root, "STATE.md")
+        docfile.write(stat, docfile.set_value(docfile.read(stat), "Approved", "milestone 1"))
+        build = paths.work(self.root, "BUILD.md")
+        text = docfile.set_value(docfile.read(build), "Build", status)
+        text = docfile.set_value(text, "Milestone", "1")
+        for key, value in keys.items():
+            text = docfile.set_value(text, key.replace("_", " ").capitalize(), value)
+        docfile.write(build, text)
+
+    def steps(self):
+        return state.next_steps(state.collect(self.root, "ok"))
+
     def test_order_of_next_steps(self):
         self.started()
-        build = paths.work(self.root, "BUILD.md")
-        text = docfile.read(build)
-        text = docfile.set_value(text, "Build", "stopped")
-        text = docfile.set_value(text, "Stopped for", "Q4")
-        docfile.write(build, text)
-        os.makedirs(paths.work(self.root, "clarify", "save-format"))
+        self.building("stopped", stopped_for="Q4")
         self.write(".project/work/clarify/save-format/result.md", "# Result\n")
         stat = paths.work(self.root, "STATE.md")
         docfile.write(stat, docfile.set_value(docfile.read(stat), "Waiting for client", "Q3"))
-        steps = state.next_steps(state.collect(self.root, "ok"))
         self.assertEqual(
-            steps,
+            self.steps(),
             ["build stopped: Q4", "clarification results arrived: save-format", "pending decision: Q3"],
         )
 
     def test_stale_heartbeat_means_interrupted(self):
         self.started()
-        build = paths.work(self.root, "BUILD.md")
-        text = docfile.set_value(docfile.read(build), "Build", "running")
-        text = docfile.set_value(text, "Heartbeat", "2000-01-01T00:00:00Z")
-        docfile.write(build, text)
-        steps = state.next_steps(state.collect(self.root, "ok"))
-        self.assertTrue(steps[0].startswith("build interrupted"))
+        self.building("running")
+        self.write(".project/work/heartbeat", "2000-01-01T00:00:00Z\n")
+        self.assertTrue(self.steps()[0].startswith("build interrupted"))
+        state.write_heartbeat(self.root)
+        self.assertFalse(any(s.startswith("build interrupted") for s in self.steps()))
+
+    def test_build_of_an_earlier_milestone_is_ignored(self):
+        self.started()
+        self.building("done")
+        stat = paths.work(self.root, "STATE.md")
+        docfile.write(stat, docfile.set_value(docfile.read(stat), "Approved", "no"))
+        self.assertEqual(self.steps(), ["continue in mode Problem"])
 
     def test_done_with_checks_goes_to_check(self):
         self.started()
-        build = paths.work(self.root, "BUILD.md")
-        docfile.write(build, docfile.set_value(docfile.read(build), "Build", "done"))
+        self.building("done")
         self.write(".project/work/phases/03/CHECKS.md",
-                   "## UI-04 looks right\n\n- Steps: 1. open\n- Result: open\n\n"
-                   "## UI-05 also\n\n- Result: fits\n")
-        self.assertIn("check: open manual checks: UI-04 (03)", state.next_steps(state.collect(self.root, "ok")))
+                   "## UI-04 looks right\n\n- Steps: 1. open\n- Result: open (not now: no time)\n\n"
+                   "## UI-05 also\n\n- Result: fits\n\n## UI-06 x\n\n- Result: does not fit, see F1\n")
+        self.assertIn("check: open manual checks: UI-04 (03), UI-06 (03)", self.steps())
         self.write(".project/work/phases/03/CHECKS.md", "## UI-04 looks right\n\n- Result: fits\n")
-        self.assertIn("delivery: milestone built and checked", state.next_steps(state.collect(self.root, "ok")))
+        self.assertIn("delivery: milestone 1 built and checked", self.steps())
 
-    def test_done_with_open_phase_asks_for_build(self):
+    def test_stopped_for_manual_checks_goes_to_check(self):
         self.started()
-        build = paths.work(self.root, "BUILD.md")
-        docfile.write(build, docfile.set_value(docfile.read(build), "Build", "done"))
+        self.building("stopped", stopped_for="manual checks of 02")
+        self.write(".project/work/phases/02/CHECKS.md", "## UI-01 x\n\n- Result: open\n")
+        self.assertEqual(self.steps()[0], "check: build waits for manual checks: UI-01 (02)")
+
+    def test_open_phases_of_the_approved_milestone_only(self):
+        self.started()
         self.write(".project/ROADMAP.md", "## Milestone 1: x\n\n- [x] 01 A (AUTH-01)\n- [ ] F1 Fixes from check\n\n"
-                                          "## Later\n\n- [ ] 09 not this\n")
-        self.assertIn("build: phases F1 wait, start /project:build", state.next_steps(state.collect(self.root, "ok")))
+                                          "## Milestone 2: y\n\n- [ ] 02 B\n\n## Later\n\n- [ ] 09 not this\n")
+        self.building("done")
+        self.assertIn("build: phases F1 of milestone 1 wait, start /project:build", self.steps())
+        self.building("none")
+        self.assertIn("build: phases F1 of milestone 1 wait, start /project:build", self.steps())
+
+    def test_blocking_and_clarify_flags(self):
+        text = ("## Questions for the client\n\n- Q5 (phase 03): a?\n  - Blocking: yes, waits: 03-02\n"
+                "- Q6 (phase 03): b?\n  - Blocking: no, built: x\n  - In clarification: .project/work/clarify/b/\n")
+        found = state.questions(text, "Questions for the client")
+        self.assertEqual([(q["id"], q["blocking"], bool(q["clarify"])) for q in found],
+                         [("Q5", True, False), ("Q6", False, True)])
+
+    def test_reset_build_for_another_milestone(self):
+        self.started()
+        self.building("done", stopped_for="Q4")
+        self.assertFalse(setup.reset_build(self.root, "1"))
+        self.assertTrue(setup.reset_build(self.root, "2"))
+        text = docfile.read(paths.work(self.root, "BUILD.md"))
+        self.assertEqual((docfile.value(text, "Build"), docfile.value(text, "Milestone")), ("none", "2"))
 
     def test_older_project_version_asks_for_upgrade(self):
         self.started()
@@ -146,6 +181,11 @@ class InitTest(Folder):
         setup.init_git(self.root)
         path = setup.build_worktree(self.root, "1")
         self.assertEqual(setup.build_worktree(self.root, "1"), path)
+        git(path, "switch", "-q", "-c", "project/phase-02")
+        self.assertEqual(setup.build_worktree(self.root, "1"), path)
+        git(path, "switch", "-q", "-c", "elsewhere")
+        with self.assertRaises(SystemExit):
+            setup.build_worktree(self.root, "1")
         self.assertEqual(os.path.normcase(paths.main_root(path)), os.path.normcase(self.root))
 
 
@@ -191,6 +231,19 @@ class ChecksTest(Folder):
         self.write("tests/auth_test.py", "def test_AUTH_01_Login(): pass\n")
         self.assertEqual(checks.check_tests(phase, self.root),
                          ["AUTH-02: AUTH_02_Logout not found in tests/auth_test.py"])
+
+    def test_init_refuses_a_repository_without_main(self):
+        git(self.root, "switch", "-q", "-c", "master")
+        self.write("README.md", "x\n")
+        git(self.root, "add", "README.md")
+        git(self.root, "commit", "-q", "-m", "x")
+        with self.assertRaises(SystemExit):
+            setup.init_git(self.root)
+
+    def test_wrapped_doc_requirement_has_its_level(self):
+        self.write(".project/REQUIREMENTS.md", "## Milestone 1\n\n- DOC-01 every command is described\n  in docs/user.md [unit]\n")
+        found, problems = checks.milestone_requirements(docfile.read(paths.project(self.root, "REQUIREMENTS.md")))
+        self.assertEqual((list(found), problems), (["DOC-01"], []))
 
     def test_check_tests_without_rows_fails(self):
         phase = paths.work(self.root, "phases", "02")
@@ -274,7 +327,7 @@ class HooksTest(Folder):
         build = paths.work(self.root, "BUILD.md")
         docfile.write(build, docfile.set_value(docfile.read(build), "Build", "running"))
         hooks.post(self.event(tool_name="Bash", agent_id="a1"))
-        self.assertTrue(state.collect(self.root)["build_alive"])
+        self.assertIsNotNone(state.read_heartbeat(self.root))
 
     def test_plan_may_ask(self):
         setup.init_work(self.root)

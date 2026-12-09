@@ -2,15 +2,15 @@
 
 <!-- Written by the Build session (/project:build) only. Not in git: it
      lies in .project/work/ of the main checkout. Lines are `Key: value`.
-     A heartbeat older than 30 minutes while `Build: running` means the
-     session was interrupted. -->
+     Hooks stamp .project/work/heartbeat while Build and its agents work;
+     older than 30 minutes while `Build: running` means the session was
+     interrupted. -->
 
 Build: none
 Milestone: -
 Branch: -
 Phase: -
 Last finished phase: -
-Heartbeat: -
 Stopped for: -
 
 ## Questions for the client

@@ -63,9 +63,14 @@ def milestone_requirements(text: str) -> tuple[dict, list[str]]:
         if rid in found:
             problems.append("REQUIREMENTS.md: %s appears twice" % rid)
         found[rid] = line
+        following_index = index + 1
+        while (following_index < len(lines) and lines[following_index].startswith("  ")
+               and not lines[following_index].lstrip().startswith("- ")):
+            line += " " + lines[following_index].strip()
+            following_index += 1
         if not LEVEL.search(line):
             problems.append("REQUIREMENTS.md: %s has no test level [unit|e2e|none|manual] at the end" % rid)
-        following = lines[index + 1] if index + 1 < len(lines) else ""
+        following = lines[following_index] if following_index < len(lines) else ""
         if not rid.startswith("DOC-") and "Accepted when:" not in following:
             problems.append("REQUIREMENTS.md: %s has no 'Accepted when:' line below it" % rid)
     return found, problems
@@ -170,9 +175,10 @@ def check_tests(phase_folder: str, checkout: str) -> list[str]:
         if not text:
             problems.append("%s: test file %s is missing" % (row["requirement"], row["file"]))
             continue
-        last = re.split(r"[/:.]", row["name"])[-1].strip()
-        if last not in text:
-            problems.append("%s: %s not found in %s" % (row["requirement"], last, row["file"]))
+        name = row["name"]
+        candidates = {name, name.split("/")[-1].strip(), name.split(">")[-1].strip()}
+        if not any(candidate and candidate in text for candidate in candidates):
+            problems.append("%s: %s not found in %s" % (row["requirement"], name.split("/")[-1].strip(), row["file"]))
     return problems
 
 

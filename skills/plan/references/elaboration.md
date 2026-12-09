@@ -103,9 +103,9 @@ provided now. After the approval:
 
 ## Handing over to Build
 
-The step into Build is always a handover. Set `Mode` to `Check` only once
-Build is done; for now leave it at `Elaboration` with a thread line
-"Build of milestone <n> started". Tell the client in two or three lines:
+The step into Build is always a handover. Leave `Mode` at `Elaboration`;
+`state` names the phases waiting for Build until it runs, and Check once
+it is done. Tell the client in two or three lines:
 open a new session in this folder and start `/project:build` there; this
 conversation stays open for anything else, and Build stops only for a
 question it cannot build around or when the milestone is done.

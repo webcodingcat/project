@@ -48,9 +48,9 @@ Rules in Design:
 - Requirements about the client interface are verified with a
   browser-driven test tool (`e2e`), the logic behind them with `unit`.
 - Write UI-SPEC.md. Look and feel cannot be tested, so it is fixed in
-  writing instead. If the client accepted the offer in the interview, plan one
-  or two screen drafts for approval before phase 01 and update UI-SPEC.md
-  from the result.
+  writing instead. If the client wanted screen drafts in Problem, have one
+  or two made in Design as a prototype (`prototype.md`), show them for
+  approval and update UI-SPEC.md from the result.
 - Keep business logic out of the UI layer so it can be tested without a browser.
 - Documentation: the client guide uses the names of views and buttons from
   UI-SPEC.md, so a test can check that every view it mentions exists.
