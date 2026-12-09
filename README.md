@@ -64,7 +64,7 @@ milestone being built takes effect at the next phase.
 ## Install
 
 ```
-/plugin marketplace add <path or URL of this repository>
+/plugin marketplace add webcodingcat/project
 /plugin install project@webcodingcat-project
 ```
 
