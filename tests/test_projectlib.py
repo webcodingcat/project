@@ -123,12 +123,6 @@ class StateTest(Folder):
         self.write(".project/work/phases/03/CHECKS.md", "## UI-04 looks right\n\n- Result: fits\n")
         self.assertIn("delivery: milestone 1 built and checked", self.steps())
 
-    def test_stopped_for_manual_checks_goes_to_check(self):
-        self.started()
-        self.building("stopped", stopped_for="manual checks of 02")
-        self.write(".project/work/phases/02/CHECKS.md", "## UI-01 x\n\n- Result: open\n")
-        self.assertEqual(self.steps()[0], "check: build waits for manual checks: UI-01 (02)")
-
     def test_open_phases_of_the_approved_milestone_only(self):
         self.started()
         self.write(".project/ROADMAP.md", "## Milestone 1: x\n\n- [x] 01 A (AUTH-01)\n- [ ] F1 Fixes from check\n\n"

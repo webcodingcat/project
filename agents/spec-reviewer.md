@@ -23,8 +23,7 @@ these points. Do not offer opinions on style or alternative designs.
 7. Every phase delivers something that runs and has two to five success
    criteria a user can observe; phase 01 includes the test harness against
    the real environment; every requirement of milestone 1 is covered by
-   exactly one phase ("Coverage"); a phase whose `manual` requirements later
-   phases depend on is marked `Stops for: manual check`.
+   exactly one phase ("Coverage").
 8. The stack respects the constraints in IDEA.md and names a version for
    every part.
 9. Every external service the requirements or the architecture rely on is

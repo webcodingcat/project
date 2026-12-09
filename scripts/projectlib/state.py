@@ -190,9 +190,7 @@ def next_steps(info: dict) -> list[str]:
         )
     if info["hooks"] in ("missing", "outdated"):
         steps.append("hooks: " + info["hooks"] + ", write them again")
-    if info["build"] == "stopped" and info["stopped_for"].startswith("manual checks") and info["checks"]:
-        steps.append("check: build waits for manual checks: " + ", ".join(info["checks"]))
-    elif info["build"] == "stopped":
+    if info["build"] == "stopped":
         steps.append("build stopped: " + info["stopped_for"])
     elif info["build"] == "running" and info["build_alive"] is False:
         steps.append("build interrupted: no heartbeat for %d minutes, restart it" % STALE_MINUTES)

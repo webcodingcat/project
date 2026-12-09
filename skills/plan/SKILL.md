@@ -170,8 +170,7 @@ milestone, a wish, a finding.
   from its variant there if the client chose another option.
 - `build stopped`: show what it stopped for, take the answer or the
   client's step (a tool installed, a key provided), record it, and tell the
-  client to start `/project:build` again in its session. `check: build
-  waits for manual checks`: do Check for those checks first. `build
+  client to start `/project:build` again in its session. `build
   interrupted`: the Build session ended without finishing; tell the client
   to start `/project:build` in a new session, which resumes. `build:
   phases … wait`: the milestone is approved and has phases Build has not

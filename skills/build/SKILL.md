@@ -1,12 +1,9 @@
 ---
 name: build
 description: The team builds the approved milestone of a project test-first, phase after phase, in its own worktree and without asking - planner, researchers, test-writers, implementers, reviewers, doc-writer and verifier - and stops only for a question of the client's it cannot build around, or when the milestone is done. Use this when the user starts or resumes the build of a milestone, says "build", "start building", "continue building" or "resume the build", after the approval in /project:plan.
-argument-hint: "[parallel <n>]"
 ---
 
 # build: the team builds the milestone
-
-Arguments: $ARGUMENTS
 
 You are the team lead coordinating the team. Nobody watches this session:
 the rules of the project CLAUDE.md apply strictly. Ask nothing; decide
@@ -78,22 +75,18 @@ build on, not how a component works inside.
    conflict in a document: keep your parts (phase entries you built, the
    coverage, your decisions) from this side and the rest from
    `project/plan`; never a reason to stop.
-5. Read the options in `.project/OPTIONS.md`; a missing file or line means
-   `Parallel agents: 4` and `Manual checks: at the end`. The argument
-   `parallel <n>` sets the first for this run.
-6. Look in DECISIONS.md for answers (`Q: Q<n>`) to the questions in
+5. Look in DECISIONS.md for answers (`Q: Q<n>`) to the questions in
    BUILD.md. An answered one is removed from BUILD.md. A blocking one:
    turn its plans marked `[!]` back to `[ ]`, adjusted to the answer. A
    non-blocking one whose answer differs from the variant built: plan the
    switch as the first plan of the next phase. A blocking one still open:
-   stop again for it (see "Stopping"). If Build stopped for manual checks
-   and `state` still lists checks of that phase, stop again for them.
-7. If the section "Build and test commands" of the project CLAUDE.md is
+   stop again for it (see "Stopping").
+6. If the section "Build and test commands" of the project CLAUDE.md is
    not filled, set up the project first (`references/scaffold.md`).
-8. If "Repository" in SPEC.md names a CI, read the last CI run of the
+7. If "Repository" in SPEC.md names a CI, read the last CI run of the
    milestone branch through its tool; a red run becomes the first plan of
    the next phase.
-9. Remove the worktrees of earlier runs whose branches are merged, as
+8. Remove the worktrees of earlier runs whose branches are merged, as
    "Merges" says.
 
 Then build the phases of the milestone in order, each by "Per phase".
@@ -114,7 +107,7 @@ is not in git; agents get its absolute path.
    folder (step 1 of the agent). For a feedback or backlog phase, also
    give it the path of `references/feedback.md` or `references/backlog.md`
    of this skill. Start one `researcher` per research group it lists, in
-   the background, as many at a time as `Parallel agents` allows, each
+   the background, at most four at a time, each
    with its group and the file to write (`RESEARCH.md` in the phase
    folder, or `research-<n>.md` per group, joined into `RESEARCH.md` by
    one shell command without reading them). A group marked `(experiment)`
@@ -130,7 +123,7 @@ is not in git; agents get its absolute path.
    client go to BUILD.md (see "Questions for the client").
 5. **Tests first.** Start a `test-writer` per writer the planner named,
    with the phase folder, its test files and the existing test group to
-   follow; at most `Parallel agents` at the same time, each owning its
+   follow; at most four at the same time, each owning its
    test files; parts of one component one after another. A row a writer
    thinks missing or wrong it reports, and you decide. Then run
    `check-tests <phase folder>` in this worktree: a row without its test
@@ -142,7 +135,7 @@ is not in git; agents get its absolute path.
    worktree holds only what is committed.
 6. **Implement** wave by wave. Give each plan except `Documentation` to
    the `implementer` with its plan ID, the phase folder and its worktree or
-   branch. At most `Parallel agents` agents run at the same time, counting
+   branch. At most four agents run at the same time, counting
    implementers and reviewers; plans of one wave running together each get
    their own worktree under `.claude/worktrees/` and branch
    `project/<plan ID>`. Two plans with end-to-end tests never run at the
@@ -183,7 +176,7 @@ is not in git; agents get its absolute path.
    Commit. `set build Last finished phase <id>`. If "Repository" names a
    host, push the milestone branch, nothing else. Merge `project/plan`
    again (step 4 of "At the start") and handle the answered questions
-   (step 6): a change the client made while the phase ran takes effect
+   (step 5): a change the client made while the phase ran takes effect
    now. Report the phase in at most five lines.
    Then go on with the next phase from step 1, reading the files again:
    what you remember of them is from before the close.
@@ -218,8 +211,7 @@ client and records the answers in DECISIONS.md.
 
 Stop only when no plan can go on without the client: a blocking question,
 a tool to install, a credential or right to provide, a plan blocked after
-three repair attempts (see below), or manual checks the options make Build
-wait for. Then:
+three repair attempts (see below). Manual checks never stop Build. Then:
 
 1. Let running agents finish their plans cleanly (tests green, merged);
    start nothing new.
@@ -278,11 +270,8 @@ the code, while the code is fresh:
 - Result: open
 ```
 
-Check the start command and the steps against what was built. A phase
-marked `Stops for: manual check` stops Build after its phase boundary
-when `Manual checks: wait` is set: stop as "Stopping" says, with `Stopped
-for` set to `manual checks of <id>`. With `at the end` it is closed like any other, recorded in
-DECISIONS.md as closed before its check, and its checks wait for Check.
+Check the start command and the steps against what was built. The
+client checks them in Check, after the milestone is built.
 
 ## End of the milestone
 

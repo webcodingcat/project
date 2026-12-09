@@ -18,7 +18,6 @@
 - [ ] 02 <title>. Requirements: <IDs>. Depends on: 01.
       Success criteria:
       1. <...>
-      Stops for: manual check.
 
 ## Later
 

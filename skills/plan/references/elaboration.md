@@ -17,8 +17,6 @@ is a slice of it that runs and can be checked.
   creates the bare project scaffold before it.
 - Every requirement of the milestone is in exactly one phase; fill
   "Coverage" in REQUIREMENTS.md.
-- Mark a phase whose `manual` requirements later phases depend on with
-  `Stops for: manual check`.
 - Phase numbers continue from the highest, counting the `Done:` lines of
   finished milestones.
 
@@ -52,14 +50,10 @@ At most ten lines, in the client's terms:
 - the decisions with `Cost of change: high` and the most consequential
   assumptions, at most five; more go into a list below
 
-Then ask for the approval, with the two agreements of OPTIONS.md if they
-are not settled yet (write `.project/OPTIONS.md` from
-`templates/OPTIONS.md` only when one differs from the default):
-
-- how many agents run at the same time (one to four, default four; each
-  costs the client's usage limit)
-- whether manual checks wait until the end of the milestone (default) or
-  Build stops after a phase marked for them
+Then ask for the approval. Say that the manual checks wait for the end
+of the milestone: what later phases would build on and only a human can
+judge, such as a look every screen takes over, is settled in Design with
+a prototype or a screen draft, not by stopping Build.
 
 Changes the client asks for are worked in by `changes.md`; then the offer
 is shown again. The approval is recorded in DECISIONS.md with `Type:

@@ -77,7 +77,6 @@ docs/design.md           the design as discussed
 | `.project/ROADMAP.md` | Milestones and phases | conversation; Build shrinks the phases it built to one line |
 | `.project/DECISIONS.md` | Every valid decision, `By: client` or `team` | both; `merge=union` |
 | `.project/BACKLOG.md` | Parking lot | both; `merge=union` |
-| `.project/OPTIONS.md` | Parallel agents, manual checks | conversation |
 | `.project/EXPERIMENTS.md` | Facts checked by experiment, with evidence | both |
 | `.project/work/STATE.md` | Mode, approval, pending decision, questions, threads | conversation |
 | `.project/work/BUILD.md` | Build's status and questions for the client | Build |
@@ -209,6 +208,22 @@ state as after any break. The step into Build is always one.
   session start, so new hooks hold from the next session.
 - Hooks never fail a tool call: every handler swallows its errors.
 
+## No options
+
+wcc had five options. Three belonged to steps that are gone (the
+assumptions of "Discuss", hiding technical choices, chaining phases).
+The client always ran the other two at the same value, so they are fixed:
+
+- Four agents at the same time. Measured in wcc: two agents finished a
+  phase in two thirds of the time with fewer tokens; four has not been
+  measured. Change it in `skills/build/SKILL.md` if it proves too much.
+- Manual checks wait for Check at the end of the milestone; Build never
+  stops for them. Stopping would leave an unattended Build standing until
+  the client returns. What later phases build on and only a human can
+  judge (a look every screen takes over) is settled before Build, in
+  Design, with a prototype or a screen draft; a check that does not fit
+  becomes an F phase like any change.
+
 ## Agents
 
 Mostly as in wcc. Changes:
@@ -234,7 +249,7 @@ Keep these when editing; the reasons are in wcc's CLAUDE.md.
   release page, never from memory; facts of an outside system come from a
   reference or research, never from the planner.
 - Plans are small (one component, one to three tasks, ~400 lines), waves
-  computed when planning, at most four agents at the same time by default.
+  computed when planning.
 - Only what a change can break runs during development; all end-to-end
   tests run at the end of the milestone. Every waiting step has its own
   deadline.
@@ -277,7 +292,7 @@ frontmatter of skills and agents by hand.
   for (`Mode:`, `Approved:`, `Waiting for client:`, `Build:`,
   `Stopped for:`, `Result:`, `Accepted when:`, `Blocking:`,
   `In clarification:`, `Q<n>`, `F<n>`, `B<n>`, `Requirements:`,
-  `Success criteria:`, `Stops for: manual check`, `project version:`,
+  `Success criteria:`, `project version:`,
   section names). Whoever renames one changes it everywhere, the script
   and its tests included.
 - Raise `version` in `plugin.json` with every change of behaviour, and add

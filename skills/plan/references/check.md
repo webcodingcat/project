@@ -54,9 +54,8 @@ goes:
 ## Feedback phases
 
 Defects go into one phase `- [ ] F<n> Fixes from check` (`next-id F`)
-in ROADMAP.md, in the milestone's section: after its last phase, or, when
-Build stopped for the checks of a phase, right after that phase, so later
-phases build on the fix. Build picks it up as the next phase. Under the entry, one line per finding with
+in ROADMAP.md, in the milestone's section after its last phase: Build
+picks it up as the next phase. Under the entry, one line per finding with
 what the client did, what happened, what the requirement expects and its
 ID; the planner of that phase reads them from there. Add to an F phase
 that has not started rather than opening another.
