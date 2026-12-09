@@ -266,6 +266,21 @@ class HooksTest(Folder):
         self.assertEqual(len(settings["hooks"]["PreToolUse"]), 1)
         self.assertEqual(hooks.status(self.root), "ok")
 
+    def test_build_may_not_ask_and_keeps_its_heartbeat(self):
+        setup.init_work(self.root)
+        hooks.prompt(self.event(prompt="/project:build"))
+        denied = hooks.guard(self.event(tool_name="AskUserQuestion", tool_input={}))
+        self.assertEqual(denied["hookSpecificOutput"]["permissionDecision"], "deny")
+        build = paths.work(self.root, "BUILD.md")
+        docfile.write(build, docfile.set_value(docfile.read(build), "Build", "running"))
+        hooks.post(self.event(tool_name="Bash", agent_id="a1"))
+        self.assertTrue(state.collect(self.root)["build_alive"])
+
+    def test_plan_may_ask(self):
+        setup.init_work(self.root)
+        hooks.prompt(self.event(prompt="/project:plan"))
+        self.assertIsNone(hooks.guard(self.event(tool_name="AskUserQuestion", tool_input={})))
+
     def test_run_never_fails(self):
         self.assertEqual(hooks.run("guard", io.StringIO("not json")), 0)
 

@@ -12,18 +12,20 @@ and exits 0. Only the guard denies, and only by its JSON answer.
 
 from __future__ import annotations
 
+import datetime
 import json
 import os
 import re
 import sys
 
-from . import paths
+from . import docfile, paths
 
 MARK = "project.py\" hook "
 SKILLS = ("plan", "build", "clarify")
 WARN_TOKENS = int(os.environ.get("PROJECT_CONTEXT_WARN", "250000"))
 HANDOVER_TOKENS = int(os.environ.get("PROJECT_CONTEXT_HANDOVER", "300000"))
 TAIL_BYTES = 256 * 1024
+HEARTBEAT_SECONDS = 60
 TEAM_LEAD_FILES = ("CLAUDE.md", ".gitignore", ".gitattributes", ".env.example",
                    ".claude/settings.json", ".claude/settings.local.json")
 
@@ -43,7 +45,7 @@ def wanted() -> dict:
 
     return {
         "UserPromptSubmit": [entry("prompt")],
-        "PreToolUse": [entry("guard", "Write|Edit|MultiEdit|NotebookEdit")],
+        "PreToolUse": [entry("guard", "Write|Edit|MultiEdit|NotebookEdit|AskUserQuestion")],
         "PostToolUse": [entry("post", "*")],
         "SessionStart": [entry("compact", "compact")],
         "SessionEnd": [entry("end")],
@@ -174,6 +176,12 @@ def _checkouts(cwd: str) -> list[str]:
     return sorted(tops, key=len, reverse=True)
 
 
+def deny(reason: str) -> dict:
+    return {"hookSpecificOutput": {"hookEventName": "PreToolUse",
+                                   "permissionDecision": "deny",
+                                   "permissionDecisionReason": reason}}
+
+
 def guard(event: dict) -> dict | None:
     if event.get("agent_id"):
         return None
@@ -181,6 +189,11 @@ def guard(event: dict) -> dict | None:
     root = paths.main_root(cwd)
     marker = read_marker(root, event.get("session_id", ""))
     if not marker:
+        return None
+    if event.get("tool_name") == "AskUserQuestion":
+        if marker["skill"] == "build":
+            return deny("Build asks no questions. Decide what is the team's; put a question of the "
+                        "client's under 'Questions for the client' in BUILD.md, as the skill says.")
         return None
     tool_input = event.get("tool_input") or {}
     target = tool_input.get("file_path") or tool_input.get("notebook_path")
@@ -194,9 +207,7 @@ def guard(event: dict) -> dict | None:
     else:
         reason = ("The team lead writes no code: %s is outside .project/. Give it to an agent "
                   "(the implementer, the test-writer or the doc-writer)." % relative)
-    return {"hookSpecificOutput": {"hookEventName": "PreToolUse",
-                                   "permissionDecision": "deny",
-                                   "permissionDecisionReason": reason}}
+    return deny(reason)
 
 
 # ---------------------------------------------------------------- context budget
@@ -246,6 +257,9 @@ def post(event: dict) -> dict | None:
     if skill:
         register(root, session, skill)
     marker = read_marker(root, session)
+    if marker and marker.get("skill") == "build":
+        heartbeat(root)
+        return None
     if not marker or marker.get("skill") not in ("plan", "clarify") or event.get("agent_id"):
         return None
     transcript = event.get("transcript_path")
@@ -263,6 +277,23 @@ def post(event: dict) -> dict | None:
     write_marker(root, session, marker)
     return {"hookSpecificOutput": {"hookEventName": "PostToolUse",
                                    "additionalContext": budget_message(tokens, reached[-1], marker["skill"])}}
+
+
+def heartbeat(root: str) -> None:
+    """Stamp BUILD.md while Build runs, at most once a minute; also from its agents."""
+    path = paths.work(root, "BUILD.md")
+    text = docfile.read(path)
+    if docfile.value(text, "Build") != "running":
+        return
+    now = datetime.datetime.now(datetime.timezone.utc)
+    last = docfile.value(text, "Heartbeat") or ""
+    try:
+        previous = datetime.datetime.strptime(last, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
+        if (now - previous).total_seconds() < HEARTBEAT_SECONDS:
+            return
+    except ValueError:
+        pass
+    docfile.write(path, docfile.set_value(text, "Heartbeat", now.strftime("%Y-%m-%dT%H:%M:%SZ")))
 
 
 # ---------------------------------------------------------------- other events

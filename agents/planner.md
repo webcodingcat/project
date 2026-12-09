@@ -62,9 +62,10 @@ everything it read into every later turn.
 ## Step 2: decisions, plans and test map
 
 You are continued, with `RESEARCH.md` in the phase folder if there was
-research. For a feedback or backlog phase, `PLAN.md` already holds its
-"Findings" or "Items" and you get the path of a reference file: keep what
-is there, plan by that file, and add the sections below after it.
+research. For a feedback or backlog phase, its entry in ROADMAP.md lists
+its findings or items, and you get the path of a reference file: plan by
+that file, and copy the findings or items into `PLAN.md` under "Findings"
+or "Items" before the sections below.
 
 First decide how the phase is built where the documents leave room. The
 team decides what only the code notices. A choice whose consequence lands
