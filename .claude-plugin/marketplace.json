@@ -1,0 +1,11 @@
+{
+  "name": "webcodingcat-project",
+  "owner": { "name": "WebCodingCat" },
+  "plugins": [
+    {
+      "name": "project",
+      "source": "./",
+      "description": "Client and team lead: plan an idea in conversation, build milestones test-first with a team of agents, accept and release them."
+    }
+  ]
+}

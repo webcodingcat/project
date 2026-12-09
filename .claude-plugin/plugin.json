@@ -1,0 +1,16 @@
+{
+  "name": "project",
+  "version": "0.1.0",
+  "description": "You are the client, Claude is the team lead: talk an idea through to an approved plan, let a team of agents build each milestone test-first, accept and release it.",
+  "author": {
+    "name": "WebCodingCat"
+  },
+  "keywords": [
+    "workflow",
+    "spec-driven",
+    "tdd",
+    "planning",
+    "agents"
+  ],
+  "license": "MIT"
+}
