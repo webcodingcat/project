@@ -12,16 +12,32 @@ for.
 ## Stack
 
 Decisions already in DECISIONS.md and constraints in IDEA.md bind the
-choice. Otherwise choose, weighing in this order: fits the problem, the
-client can maintain it, simplicity, mature tooling for automated tests.
+choice. Weigh candidates in this order: fits the problem, the client can
+maintain it, simplicity, mature tooling for automated tests.
+
+The stack has two levels:
+
+- The client's: language and platform, the database or storage product,
+  hosting and operation, and every part that brings running costs or ties
+  the project to a vendor. Whoever maintains, pays for or leaves it is
+  the client.
+- The team's: libraries, test framework, linter, build tools. Decide and
+  record them.
+
+Settle the client's level as a question before SPEC.md and
+ARCHITECTURE.md are written, since everything after builds on it: two or
+three candidates, each with what it means for the client (who can
+maintain it, what it costs to run, how hard it is to leave), one
+recommended. Ask only what the constraints leave open.
 
 Do not choose from memory. Give the candidates to the `researcher` by
-name, without a version: the newest stable version of each with its date,
-whether they are maintained, whether they work together, known pitfalls.
-SPEC.md takes the newest stable version it reports, for a tool with
-long-term-support lines the newest such line, and an older one only where
-a named part of the stack does not support the newest yet. Record the
-choice, the rejected alternatives and the sources in DECISIONS.md.
+name, without a version, before the question: the newest stable version
+of each with its date, whether they are maintained, whether they work
+together, known pitfalls. SPEC.md takes the newest stable version it
+reports, for a tool with long-term-support lines the newest such line,
+and an older one only where a named part of the stack does not support
+the newest yet. Record the choice, the rejected alternatives and the
+sources in DECISIONS.md.
 
 ## REQUIREMENTS.md
 

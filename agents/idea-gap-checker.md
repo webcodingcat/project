@@ -1,6 +1,6 @@
 ---
 name: idea-gap-checker
-description: Checks an IDEA.md for gaps by trying to sketch an architecture from it alone and listing everything that had to be guessed. Use once before the offer, when the client and the team lead think the idea is complete.
+description: Checks an IDEA.md for gaps by trying to sketch an architecture from it alone and listing everything that had to be guessed. Use once before the milestone plan, when the client and the team lead think the idea is complete.
 tools: Read, Grep, Glob
 ---
 

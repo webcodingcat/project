@@ -8,8 +8,8 @@ for the people who use it. `docs/design.md` keeps the design as it was
 discussed; where this file differs, this file holds.
 
 The plugin succeeds wcc (`C:\dev\WebCodingCat\wcc`), whose agents,
-templates and rules it took over. Projects made with wcc stay on wcc;
-there is no migration from it. Many rules below carry their reason from
+templates and rules it took over. A project made with wcc is moved once
+(see "Projects made with wcc"). Many rules below carry their reason from
 wcc's reference projects; wcc's CLAUDE.md tells the incidents behind them.
 
 ## Words
@@ -20,6 +20,7 @@ wcc's reference projects; wcc's CLAUDE.md tells the incidents behind them.
 | Team lead | Claude in the plugin's sessions: owns how, delegates, decides technical matters, writes no code. |
 | Team | The agents in `agents/`. |
 | Mode | Problem, Design, Elaboration, Check, Delivery in the conversation; Build in its own session. Hints, not gates. |
+| Milestone plan | What Elaboration shows the client for approval: phases, stack, tests, what they provide, the costly decisions. Called the offer before; renamed because the client approves a plan, not a sale. |
 | Milestone | A version (`## Milestone <n>` in ROADMAP.md), built on `project/milestone-<n>`, merged into `main` and tagged `milestone-<n>` at Delivery. |
 | Phase | A slice of a milestone that runs and can be checked: `01`, `F<n>` for fixes from Check, `B<n>` for backlog items. Branch `project/phase-<id>`. |
 | Plan | One run of the `implementer` for one component (`03-02`), one to three tasks, a wave, a size. |
@@ -45,17 +46,25 @@ are due. wcc cut by step (idea, spec, prepare, phase, report, change,
 release, ...); going back meant switching skills, and users could not
 explain the line between report and change.
 
-The skills do not start each other's sessions. A child session started
-from Claude Desktop wakes its parent at every turn end of the child, and
-the client would have to switch to it anyway; so the team lead tells the
-client which command to start where.
+Where the host has a tool to start sessions (Claude Desktop), the
+conversation starts Build itself, on the client's yes, and resumes it by
+a message to the same session. A child session wakes its parent at every
+turn end of the child; Build ends a turn only when it stops or is done,
+so that wake-up is exactly the signal the conversation waits for. It is a
+nudge, not a report: the conversation runs `state` and acts on what the
+files say. Without such a tool the team lead tells the client which
+command to start where. Clarification stays started by the client: it is
+a conversation, every turn of it would wake the parent, and the client
+has to switch to it anyway. First the skills started no sessions at all;
+the client then wanted Build started and the conversation woken
+automatically.
 
 ## Structure
 
 ```
 .claude-plugin/          manifest; marketplace of its own name (next to wcc's)
 skills/plan/             SKILL.md + references/ per mode, changes, upgrade,
-                         migrations, project types, prototype
+                         migrations, wcc, project types, prototype
 skills/build/            SKILL.md + references/ e2e, backlog, feedback, scaffold
 skills/clarify/          SKILL.md
 agents/                  planner, researcher, feasibility-checker, test-writer,
@@ -140,6 +149,16 @@ change loses no saved games); "saved games stay on one device", an online
 high-score list, player names on it and how much protection against
 cheating is worth are the client's.
 
+The stack follows the same line. Language and platform, the storage
+product, hosting and every part with running costs or a vendor tie are
+the client's: they maintain, pay for or leave it. They are asked in
+Design before SPEC and ARCHITECTURE build on them; libraries, test and
+build tools stay the team's. First the team chose the whole stack and the
+client saw it only in the milestone plan, when objecting meant redoing the
+design. A file of stack preferences across projects was considered and
+not taken: the constraint question in Problem and the stack question
+cover it.
+
 Inside Build: a reversible variant is built and the question waits for
 the next meeting (`Blocking: no`); without one, running plans finish
 cleanly, nothing new starts, and Build stops with the question as the
@@ -177,6 +196,41 @@ warns at about 250k tokens, asks for a handover at about 300k
 measure and adjust). A handover is nothing special: every turn persists
 what it settled, STATE.md holds the rest, and the new session reads the
 state as after any break. The step into Build is always one.
+
+## Projects made with wcc
+
+Decided first that wcc projects stay on wcc; the client then wanted them
+moved, so one plugin serves every project. `.project/STATUS.md` marks a
+wcc project: `state` then names only the move, since every other `Next:`
+line would read files in wcc's form. `project.py migrate-wcc` does what
+needs no judgment, `skills/plan/references/wcc.md` the rest.
+
+- Only at a phase boundary: a planned but unfinished phase, an unmerged
+  `wcc/*` branch or a leftover worktree blocks the move, and the client
+  finishes it with wcc, which stays installed beside this plugin. A
+  half-built wcc phase has wcc's PLAN.md, CONTEXT.md and branch layout,
+  which Build would have to guess its way through.
+- The state is mapped, not asked: IDEA, IDEA_DONE and SPEC_REVIEW become
+  Problem, Design and Elaboration; a milestone in work becomes `Approved:
+  milestone <n>` with BUILD.md set so `state` sends the client on (`none`
+  with open phases, `done` when built, `stopped` for BLOCKED); a released
+  milestone leaves nothing approved. Open decisions become questions in
+  STATE.md, in the same form.
+- Branches are renamed (`wcc/*` to `project/*`, wcc's lower-case
+  `phase-f1` to `phase-F1`), tags added (`milestone-<n>` beside
+  `wcc-milestone-<n>`, which stays, since a tag may have been pushed).
+  `project/plan` starts from the milestone branch while it is not in
+  `main`, because wcc committed the documents there.
+- Clarification results in `decisions/` all become `result.md` folders in
+  the work folder, also those wcc worked in: this plugin keeps no result
+  files, and the conversation checks each against DECISIONS.md once.
+- DECISIONS.md entries get `By:` and `Where:` from wcc's `Type:` and
+  `Phase:`: approvals, changes and entries naming a `Q<n>` are the
+  client's, the rest the team's. Content is not rewritten.
+- `Accepted when:` lines wcc never had are drafted by the conversation
+  and confirmed by the client; the script cannot write acceptance.
+- OPTIONS.md goes; values that differ from the fixed ones are told to the
+  client.
 
 ## Scripts and hooks
 
@@ -307,5 +361,7 @@ frontmatter of skills and agents by hand.
    OS; that subagent tool calls carry the parent's `session_id` (the
    heartbeat relies on it); that the transcript measure holds with
    parallel clarification sessions; that `EnterWorktree` with a path
-   enters Build's worktree.
+   enters Build's worktree; that a Build session started by the
+   conversation without a worktree of the app's own registers through the
+   `prompt` hook and wakes the conversation when it stops.
 3. The thresholds of the context budget are the colleague's values.

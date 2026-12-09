@@ -219,8 +219,9 @@ three repair attempts (see below). Manual checks never stop Build. Then:
    reason in a few words>`.
 3. End the turn with the question itself, standing alone: the situation,
    the options, your recommendation, what waits on it. The client finds it
-   here and in `/project:plan`; once answered there, they start
-   `/project:build` again, which resumes.
+   here and in `/project:plan`, which this session wakes when it was
+   started from there; once answered there, `/project:build` runs again
+   in this session or a new one, and resumes.
 
 ## Plans that cannot be finished
 

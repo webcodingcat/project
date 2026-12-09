@@ -29,7 +29,7 @@ the earlier one first:
    rebuild phase.
 
 After the approval of a milestone, a change to what is built or being
-built is offered again in a short form: what changes, what it costs,
+built is shown to the client again in a short form: what changes, what it costs,
 which phases. A change to the milestone being built reaches Build at its
 next phase boundary; a phase already built is changed by a new phase.
 

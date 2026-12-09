@@ -14,7 +14,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
 
-from projectlib import checks, docfile, hooks, paths, setup, state  # noqa: E402
+from projectlib import checks, docfile, hooks, paths, setup, state, wcc  # noqa: E402
 
 
 def git(cwd, *args):
@@ -334,3 +334,221 @@ class HooksTest(Folder):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+WCC_CLAUDE = """# Project rules (wcc)
+
+wcc version: 0.39.2
+
+## Git
+
+- Stage files by name.
+
+## Build and test commands
+
+- Test: `go test ./...`
+"""
+
+WCC_STATUS = """STATUS: IN_PROGRESS
+
+## Current state
+
+- Milestone: 1
+- Phase: 02
+- Base branch: wcc/milestone-1
+- Last done: phase 01
+- Next: /wcc:phase
+
+## Open manual checks
+
+- UI-01 (01): the board looks right
+
+## Open decisions
+
+- Q3 (02 02-01): Should saved games sync?
+  - Context: c
+  - Options: 1. yes 2. no
+  - Recommendation: 2, because simple
+  - Affects: SAVE-01
+  - In clarification: decisions/sync.md
+- Q4 (02 02-02): Names on the list?
+  - Context: c
+  - Options: 1. yes 2. no
+  - Recommendation: 1, because fun
+  - Affects: HS-01
+
+## If BLOCKED
+
+- Reason: -
+- Decision needed: -
+"""
+
+WCC_ROADMAP = """# ROADMAP: Game
+
+<!-- wcc comment -->
+
+## Milestone 1: first
+
+- [x] 01 Skeleton (UI-01) → wcc-milestone-0
+- [ ] 02 Saving. Requirements: SAVE-01.
+      Success criteria:
+      1. a
+      2. b
+      Stops for: manual check.
+
+## Later
+
+- more
+"""
+
+WCC_DECISIONS = """# DECISIONS
+
+Old header.
+
+## <date> <short title>
+
+- Phase: idea | spec
+
+## 2026-12-01 Answer Q2
+
+- Type: decision
+- Phase: change
+- What: the user chose B (Q2)
+- Why: w
+- Cost of change: low
+
+## 2026-11-30 Approval of the spec
+
+- Type: approval
+- Phase: spec
+- What: approved
+- Why: w
+- Cost of change: low
+
+## 2026-11-29 Go for SQLite
+
+- Type: assumption
+- Phase: phase 01
+- What: SQLite
+- Why: w
+- Cost of change: medium
+"""
+
+
+class WccTest(Folder):
+    def setUp(self):
+        super().setUp()
+        self.write("CLAUDE.md", WCC_CLAUDE)
+        self.write(".gitignore", ".env\n.project/phases/\n.project/research/experiments/\n")
+        self.write(".github/workflows/ci.yml", "on:\n  push:\n    branches: [main, 'wcc/milestone-*']\n")
+        self.write(".project/STATUS.md", WCC_STATUS)
+        self.write(".project/ROADMAP.md", WCC_ROADMAP)
+        self.write(".project/DECISIONS.md", WCC_DECISIONS)
+        self.write(".project/BACKLOG.md", "# BACKLOG\n\nOld text.\n\n- [ ] bug: save: loses a game (source: 01 review)\n")
+        self.write(".project/REQUIREMENTS.md", "# REQUIREMENTS: Game\n\nOld intro.\n\n## Milestone 1\n\n- SAVE-01 saves (goal 1) [unit]\n")
+        self.write(".project/IDEA.md", "# IDEA: Game\n\n## Goals\n\n1. fun\n\n## In clarification\n\n<!-- x -->\n\n## Open for the SPEC\n\n- engine\n")
+        self.write(".project/OPTIONS.md", "Parallel agents: 2\nChain phases: yes\n")
+        self.write(".project/research/EXPERIMENTS.md", "# EXPERIMENTS: Game\n")
+        self.write(".project/decisions/prototype-learnings.md", "keep the speed\n")
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", "wcc project")
+        git(self.root, "tag", "wcc-milestone-0")
+        git(self.root, "switch", "-q", "-c", "wcc/milestone-1")
+        git(self.root, "branch", "wcc/phase-01")
+        self.write(".project/phases/01/CHECKS.md", "## UI-01 board\n\n- Result: open\n")
+
+    def test_state_asks_for_the_move_first(self):
+        info = state.collect(self.root, "missing")
+        self.assertEqual(state.next_steps(info), ["wcc project: move it to this plugin first (references/wcc.md)"])
+
+    def test_survey_maps_the_status(self):
+        found = wcc.survey(self.root)
+        self.assertEqual(found["blockers"], [])
+        self.assertEqual(found["target"], {"mode": "Elaboration", "approved": "milestone 1", "build": "none", "stopped": "-"})
+        self.assertEqual(found["pending"], ["sync"])
+        self.assertEqual(found["results"], ["prototype-learnings"])
+        self.assertEqual(found["options"], ["Parallel agents: 2"])
+
+    def test_targets_of_other_statuses(self):
+        self.assertEqual(wcc.target("IDEA_DONE", None, False, [], [])["mode"], "Design")
+        self.assertEqual(wcc.target("DONE", "1", True, [], [])["approved"], "no")
+        done = wcc.target("DONE", "1", False, [], [])
+        self.assertEqual((done["mode"], done["build"]), ("Delivery", "done"))
+        self.assertEqual(wcc.target("MANUAL_CHECK", "1", False, [], ["UI-01 (01)"])["mode"], "Check")
+        self.assertEqual(wcc.target("BLOCKED", "1", False, ["02"], [], "no key")["stopped"], "no key")
+
+    def test_unfinished_phase_blocks(self):
+        git(self.root, "switch", "-q", "wcc/phase-01")
+        self.write("game.go", "package main\n")
+        git(self.root, "add", "game.go")
+        git(self.root, "commit", "-q", "-m", "work")
+        git(self.root, "switch", "-q", "wcc/milestone-1")
+        self.write(".project/phases/02/PLAN.md", "- [x] 02-01\n- [ ] 02-02\n")
+        reasons = wcc.blockers(self.root, wcc.read_status(self.root))
+        self.assertTrue(any("wcc/phase-01 is not merged" in r for r in reasons), reasons)
+        self.assertTrue(any("phase 02 is planned" in r for r in reasons), reasons)
+
+    def test_migrate(self):
+        done, follow = wcc.migrate(self.root)
+        root = self.root
+        self.assertFalse(wcc.is_wcc(root))
+        self.assertEqual(paths.git(["branch", "--show-current"], root).stdout.strip(), paths.PLAN_BRANCH)
+        branches = paths.git(["branch", "--format=%(refname:short)"], root).stdout.split()
+        self.assertIn("project/milestone-1", branches)
+        self.assertIn("project/phase-01", branches)
+        self.assertFalse([b for b in branches if b.startswith("wcc/")])
+        self.assertTrue(paths.git(["rev-parse", "--verify", "--quiet", "refs/tags/milestone-0"], root).returncode == 0)
+        self.assertEqual(paths.git(["status", "--porcelain", "--untracked-files=no"], root).stdout, "")
+
+        stat = docfile.read(paths.work(root, "STATE.md"))
+        self.assertEqual(docfile.value(stat, "Approved"), "milestone 1")
+        self.assertIn("In clarification: .project/work/clarify/sync/", stat)
+        self.assertIn("Q4 (02 02-02)", stat)
+        build = docfile.read(paths.work(root, "BUILD.md"))
+        self.assertEqual(docfile.value(build, "Milestone"), "1")
+        self.assertEqual(docfile.value(build, "Last finished phase"), "01")
+        self.assertTrue(os.path.isfile(paths.work(root, "phases", "01", "CHECKS.md")))
+        self.assertTrue(os.path.isfile(paths.work(root, "clarify", "prototype-learnings", "result.md")))
+        self.assertTrue(os.path.isdir(paths.work(root, "clarify", "sync")))
+        self.assertTrue(os.path.isfile(paths.project(root, "EXPERIMENTS.md")))
+        for gone in ("STATUS.md", "OPTIONS.md", "phases", "research", "decisions"):
+            self.assertFalse(os.path.exists(paths.project(root, gone)), gone)
+
+        rules = docfile.read(os.path.join(root, "CLAUDE.md"))
+        self.assertEqual(docfile.value(rules, "project version"), paths.plugin_version())
+        self.assertIn("- Test: `go test ./...`", rules)
+        self.assertNotIn("wcc version", rules)
+        decisions = docfile.read(paths.project(root, "DECISIONS.md"))
+        self.assertIn("- By: client\n- Where: design", decisions)
+        self.assertIn("- By: client\n- Where: elaboration", decisions)
+        self.assertIn("- By: team\n- Where: build 01", decisions)
+        self.assertNotIn("Old header", decisions)
+        roadmap = docfile.read(paths.project(root, "ROADMAP.md"))
+        self.assertNotIn("Stops for", roadmap)
+        self.assertNotIn("wcc", roadmap)
+        self.assertIn("      2. b\n\n## Later", roadmap)
+        idea = docfile.read(paths.project(root, "IDEA.md"))
+        self.assertIn("## Open for the design", idea)
+        self.assertNotIn("In clarification", idea)
+        self.assertIn("- [ ] bug: save: loses a game", docfile.read(paths.project(root, "BACKLOG.md")))
+        self.assertNotIn("Old intro", docfile.read(paths.project(root, "REQUIREMENTS.md")))
+        self.assertIn("project/milestone-*", docfile.read(os.path.join(root, ".github/workflows/ci.yml")))
+        ignore = docfile.read(os.path.join(root, ".gitignore"))
+        self.assertNotIn(".project/phases/", ignore)
+        self.assertIn(".project/work/", ignore)
+
+        info = state.collect(root, "ok")
+        steps = state.next_steps(info)
+        self.assertEqual(steps[0], "clarification results arrived: prototype-learnings")
+        self.assertIn("build: phases 02 of milestone 1 wait, start /project:build", steps)
+        self.assertTrue(any(f.startswith("clarification sync has no result") for f in follow))
+
+    def test_migrate_without_git(self):
+        shutil.rmtree(os.path.join(self.root, ".git"))
+        self.write(".project/STATUS.md", "STATUS: IDEA\n")
+        wcc.migrate(self.root)
+        self.assertEqual(docfile.value(docfile.read(paths.work(self.root, "STATE.md")), "Mode"), "Problem")
+        self.assertEqual(paths.git(["branch", "--show-current"], self.root).stdout.strip(), paths.PLAN_BRANCH)
+        tracked = paths.git(["ls-files"], self.root).stdout.split()
+        self.assertIn(".project/IDEA.md", tracked)
+        self.assertIn("CLAUDE.md", tracked)

@@ -15,9 +15,10 @@ You accept the result and release it.
   ───                              ─────────────────────
   /project:plan "I want …"   ──►   Problem: what for, for whom, what not
                                    Design: what it does, how you will know
-                                   Elaboration: the offer, your approval
+                                   Elaboration: the milestone plan, your approval
   /project:build             ──►   the team builds the milestone, phase by
-  (in a second session)            phase, tests first, reviewed
+  (in a second session; Claude     phase, tests first, reviewed
+  Desktop starts it for you)
   /project:plan              ──►   Check: walks you through what to try
                                    Delivery: merges and releases it
 ```
@@ -38,7 +39,7 @@ plan and gets built like any other change.
 | Command | When |
 |---------|------|
 | `/project:plan` | Always: to start, continue, change, check or release. It reads where the project stands and goes on from there. |
-| `/project:build` | After you approved a milestone, in a new session in the same folder. It builds the whole milestone and stops only for a question it cannot build around, or when it is done. |
+| `/project:build` | After you approved a milestone, in a new session in the same folder. In Claude Desktop the conversation starts this session for you and hears back when Build stops or is done. It builds the whole milestone and stops only for a question it cannot build around, or when it is done. |
 | `/project:clarify <topic>` | When you want to work out one question in depth, in a session of its own. Claude writes a brief for it and tells you the command. |
 
 You can keep talking in `/project:plan` while `/project:build` runs: plan
@@ -83,6 +84,14 @@ start with `/project:plan` and a sentence about your idea.
   in git.
 - Branches: `main` gets delivered milestones only; the conversation works
   on `project/plan`, Build on `project/milestone-<n>` in its own worktree.
+
+## Projects made with wcc
+
+Open the project and run `/project:plan`. Claude sees that it was made
+with wcc, says what changes, and moves it once you agree: your documents,
+decisions and code stay, branches and working files get the plugin's
+names, and you continue where you were. Finish a phase that is half built
+with wcc first; Claude tells you which command.
 
 ## License
 

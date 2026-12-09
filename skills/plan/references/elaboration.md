@@ -1,6 +1,6 @@
-# Elaboration: the offer and the approval
+# Elaboration: the milestone plan and the approval
 
-The offer says what the client gets, in which milestones, and what they
+The milestone plan says what the client gets, in which milestones, and what they
 have to provide. Its approval is the one fixed stop before anything is
 built.
 
@@ -20,7 +20,7 @@ is a slice of it that runs and can be checked.
 - Phase numbers continue from the highest, counting the `Done:` lines of
   finished milestones.
 
-## Checks before the offer
+## Checks before the milestone plan
 
 1. Run `check-docs`. It checks what needs no judgment: sections,
    placeholders, test levels, acceptance lines, coverage, success
@@ -34,12 +34,12 @@ is a slice of it that runs and can be checked.
 A finding that shows the idea itself is unclear sends the loop back to
 Problem, not to a question of its own.
 
-## The offer
+## The milestone plan
 
 At most ten lines, in the client's terms:
 
 - what the milestone delivers, phase by phase, one line each
-- the stack, with one line of reasoning
+- the stack: what the client decided, and the team's parts in one line
 - the documentation: which documents for whom, or none
 - the tests in the client's terms ("38 requirements are checked in code
   in seconds, 12 against the real environment in about 15 minutes, 4 you
@@ -55,8 +55,8 @@ of the milestone: what later phases would build on and only a human can
 judge, such as a look every screen takes over, is settled in Design with
 a prototype or a screen draft, not by stopping Build.
 
-Changes the client asks for are worked in by `changes.md`; then the offer
-is shown again. The approval is recorded in DECISIONS.md with `Type:
+Changes the client asks for are worked in by `changes.md`; then the milestone
+plan is shown again. The approval is recorded in DECISIONS.md with `Type:
 approval` and `By: client`, and `set state Approved milestone <n>`.
 
 ## Setup, with the client present
@@ -99,7 +99,7 @@ provided now. After the approval:
 
 The step into Build is always a handover. Leave `Mode` at `Elaboration`;
 `state` names the phases waiting for Build until it runs, and Check once
-it is done. Tell the client in two or three lines:
-open a new session in this folder and start `/project:build` there; this
-conversation stays open for anything else, and Build stops only for a
-question it cannot build around or when the milestone is done.
+it is done. Then start Build as "Starting Build" in SKILL.md says, and
+tell the client in two or three lines: this conversation stays open for
+anything else, and Build stops only for a question it cannot build
+around or when the milestone is done.

@@ -3,7 +3,8 @@
 Only what cannot be derived is stored: the conversation's mode, pending
 decision and threads in STATE.md, Build's progress in BUILD.md. The rest
 (arrived clarification results, open manual checks, a due upgrade,
-whether Build is alive) is read from the files here.
+whether Build is alive, a project still in wcc's form) is read from the
+files here.
 """
 
 from __future__ import annotations
@@ -150,6 +151,7 @@ def collect(root: str, hooks_status: str = "unknown") -> dict:
     return {
         "root": root,
         "started": os.path.isdir(paths.project(root)),
+        "wcc": os.path.isfile(paths.project(root, "STATUS.md")),
         "git": paths.git(["rev-parse", "--git-dir"], root).returncode == 0,
         "branch": paths.git(["branch", "--show-current"], root).stdout.strip(),
         "plugin_version": paths.plugin_version(),
@@ -180,6 +182,8 @@ def next_steps(info: dict) -> list[str]:
     """What the conversation does first, most urgent first."""
     if not info["started"]:
         return ["new project: set it up and start in Problem"]
+    if info.get("wcc"):
+        return ["wcc project: move it to this plugin first (references/wcc.md)"]
     steps = []
     if not info["project_version"]:
         steps.append("project rules missing: write CLAUDE.md from the template")

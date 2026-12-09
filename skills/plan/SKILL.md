@@ -1,6 +1,6 @@
 ---
 name: plan
-description: The conversation between the client and the team lead of a project - work out an idea (Problem), agree on what is built and how the client will know it is done (Design), approve an offer of milestones (Elaboration), accept what the team built (Check) and release it (Delivery), moving freely between these modes. Use this whenever the user has an idea for a project, wants to continue, change or plan a project that has a .project/ folder, asks where it stands or what comes next, reports something they noticed in what was built, wants to start the next milestone, take backlog items in, or release a milestone.
+description: The conversation between the client and the team lead of a project - work out an idea (Problem), agree on what is built and how the client will know it is done (Design), approve the plan of a milestone (Elaboration), accept what the team built (Check) and release it (Delivery), moving freely between these modes. Use this whenever the user has an idea for a project, wants to continue, change or plan a project that has a .project/ folder, asks where it stands or what comes next, reports something they noticed in what was built, wants to start the next milestone, take backlog items in, release a milestone, or move a project made with wcc to this plugin.
 argument-hint: "[what you want to talk about]"
 ---
 
@@ -33,7 +33,7 @@ folders above this skill folder; run it as `python <path> <command>` on
 Windows and `python3 <path> <command>` elsewhere, from the project folder.
 Its commands are listed with `help`; the ones used here are `state`,
 `init`, `set state <Key> <value>`, `next-id <Q|F|B>`, `check-docs`,
-`hooks write` and `paths`.
+`migrate-wcc`, `hooks write` and `paths`.
 
 ## Every turn
 
@@ -51,6 +51,7 @@ Its commands are listed with `help`; the ones used here are `state`,
      `.claude-plugin/plugin.json`, and `DECISIONS.md` and `BACKLOG.md` to
      `.project/`; run `hooks write`. Tell the client in one line that the
      hooks take effect from the next session. Then start in Problem.
+   - `wcc project`: follow `references/wcc.md`.
    - `project rules missing`: copy the project CLAUDE.md as for a new
      project.
    - `upgrade`: follow `references/upgrade.md`.
@@ -84,7 +85,7 @@ Problem <-> Design <-> Elaboration -> Build -> Check -> Delivery
 |------|--------------------------------|------|
 | Problem | Requirements talk: what for, for whom, what not | `references/problem.md` |
 | Design | Proposed solution: what the product does and how the client will know it is done | `references/design.md` |
-| Elaboration | The offer: scope, milestones, what each delivers; the approval | `references/elaboration.md` |
+| Elaboration | The milestone plan: scope, phases, what each delivers; the approval | `references/elaboration.md` |
 | Build | The team builds the milestone in `/project:build`, in another session | - |
 | Check | Acceptance: guided manual checks, findings sorted | `references/check.md` |
 | Delivery | Release of the accepted milestone | `references/delivery.md` |
@@ -109,7 +110,9 @@ Ask only what is the client's: a choice whose consequence lands on them
 (behaviour they or their users notice, cost or operation, data of people
 or the law, lock-in that makes a later wish expensive). Decide everything
 else, record it in DECISIONS.md with its cost of change, and report it as
-one line of consequence.
+one line of consequence. A technical wish of the client (a language, a
+product, a tool) binds the team in any mode as a decision `By: client`;
+after code exists it is a change by `references/changes.md`.
 
 Every question stands alone, since the client has not read the files:
 what is decided and where, why it is due now (what depends on it), and
@@ -169,13 +172,36 @@ milestone, a wish, a finding.
   removes the question at its next start or phase boundary, and switches
   from its variant there if the client chose another option.
 - `build stopped`: show what it stopped for, take the answer or the
-  client's step (a tool installed, a key provided), record it, and tell the
-  client to start `/project:build` again in its session. `build
-  interrupted`: the Build session ended without finishing; tell the client
-  to start `/project:build` in a new session, which resumes. `build:
-  phases … wait`: the milestone is approved and has phases Build has not
-  built yet (also fixes from Check); tell the client to start
-  `/project:build` in a new session.
+  client's step (a tool installed, a key provided), record it, and resume
+  Build in its session ("Starting Build"). `build interrupted`: the Build
+  session ended without finishing; start Build anew, which resumes.
+  `build: phases … wait`: the milestone is approved and has phases Build
+  has not built yet (also fixes from Check); start Build.
+
+## Starting Build
+
+Build runs in a session of its own, never in this one: it needs a fresh
+context and its own worktree, and it would carry this conversation's
+rules.
+
+- **With a tool to start sessions** (in Claude Desktop, `start_session`):
+  ask the client once whether to start Build now; their yes starts it.
+  Start it in this folder as it is, without a worktree of its own (Build
+  enters its own), with a fresh context and the prompt `/project:build`.
+  Note the session's ID under "Threads" in STATE.md. To resume a stopped
+  Build, send `/project:build` to that session (in Claude Desktop,
+  `SendMessage` to its ID) rather than starting another; start a new one
+  only when it is gone.
+- **Without one**, tell the client to open a new session in this folder
+  and start `/project:build` there (again in its session to resume).
+
+When the Build session ends a turn, the app wakes this conversation. The
+wake-up is a nudge, not a report: run `state` and act on its `Next:`
+lines as in every turn (a question to show, Check to begin), in one or
+two lines to the client. Build ends a turn only when it stops or is done,
+so this happens rarely. Clarification sessions stay started by the
+client: they are conversations, and every turn of theirs would wake this
+one.
 
 ## Handover
 

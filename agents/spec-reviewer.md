@@ -1,6 +1,6 @@
 ---
 name: spec-reviewer
-description: Reviews REQUIREMENTS.md, SPEC.md, ARCHITECTURE.md and ROADMAP.md against IDEA.md using fixed checks. Use once before the offer is shown to the client, and when a change adds a component or phases.
+description: Reviews REQUIREMENTS.md, SPEC.md, ARCHITECTURE.md and ROADMAP.md against IDEA.md using fixed checks. Use once before the milestone plan is shown to the client, and when a change adds a component or phases.
 tools: Read, Grep, Glob
 model: sonnet
 ---
@@ -25,7 +25,9 @@ these points. Do not offer opinions on style or alternative designs.
    the real environment; every requirement of milestone 1 is covered by
    exactly one phase ("Coverage").
 8. The stack respects the constraints in IDEA.md and names a version for
-   every part.
+   every part; its language, platform, storage product, hosting and every
+   part with running costs or a vendor tie are decided `By: client` in
+   DECISIONS.md.
 9. Every external service the requirements or the architecture rely on is
    listed under "Accounts and secrets" in SPEC.md with where its credential
    comes from, and "Machine

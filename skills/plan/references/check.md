@@ -60,8 +60,8 @@ what the client did, what happened, what the requirement expects and its
 ID; the planner of that phase reads them from there. Add to an F phase
 that has not started rather than opening another.
 
-Commit ROADMAP.md on `project/plan` and tell the client to start
-`/project:build` again in a new session for the fixes; it merges
+Commit ROADMAP.md on `project/plan` and start Build for the fixes
+("Starting Build" in SKILL.md); it merges
 `project/plan` first and builds the F phase like any other, and writes a
 new check for every `manual` requirement it fixed. The milestone is accepted when no check is
 open and no finding waits; then go on to Delivery.

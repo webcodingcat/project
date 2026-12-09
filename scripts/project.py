@@ -16,6 +16,7 @@ works from the main checkout or from a worktree of it.
   check-tests <phase folder>  every row of TESTS.md has its test in the checkout
   worktree <milestone>        Build's worktree on project/milestone-<n>; prints its path
   hooks <check|write>         the hooks in .claude/settings.local.json
+  migrate-wcc [--check]       move a project made with wcc to this plugin
   hook <name>                 a hook handler, called by Claude Code with JSON on stdin
 
 Exit codes: 0 ok, 1 a check found problems or a command was refused.
@@ -28,7 +29,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from projectlib import checks, docfile, hooks, paths, setup, state  # noqa: E402
+from projectlib import checks, docfile, hooks, paths, setup, state, wcc  # noqa: E402
 
 
 def usage() -> int:
@@ -95,6 +96,20 @@ def main(argv) -> int:
 
     if command == "worktree" and len(args) == 1:
         print(paths.posix(setup.build_worktree(root, args[0])))
+        return 0
+
+    if command == "migrate-wcc" and args in ([], ["--check"]):
+        if not wcc.is_wcc(root):
+            print("not a wcc project: .project/STATUS.md is missing")
+            return 1
+        found = wcc.survey(root)
+        print(wcc.render_survey(found))
+        if args or found["blockers"]:
+            return 1 if found["blockers"] else 0
+        done, follow = wcc.migrate(root)
+        print("\n".join("Done: " + line for line in done))
+        print("\n".join("Follow-up: " + line for line in follow))
+        print("hooks: written to " + paths.posix(hooks.write(root)))
         return 0
 
     if command == "hooks" and args and args[0] in ("check", "write"):
