@@ -76,9 +76,9 @@ Rules in Design:
 - Write UI-SPEC.md for menus, HUD and visual style.
 - All tuning values (speeds, costs, durations) live in configuration files, so
   the client can adjust them after a play session without a phase.
-- Every milestone ends with a play session by the client in Check
-  (`manual`); keep milestones small so play sessions come often. Expect
-  IDEA.md to change afterwards more often than for other project types.
+- Each milestone has a play session by the client (`manual`), made in
+  Check. Expect IDEA.md to change afterwards more often than for other
+  project types.
 - Documentation: controls and rules are read from the same configuration
   as the game where possible (key bindings, tuning values), so they cannot
   drift apart.
