@@ -28,10 +28,3 @@ Stopped for: -
 -->
 
 - none
-
-## Open manual checks
-
-<!-- One line each; the guide is in phases/<id>/CHECKS.md.
-     - UI-04 (03): <requirement> -->
-
-- none

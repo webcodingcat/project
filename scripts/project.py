@@ -3,6 +3,7 @@
 Run it with `python` on Windows and `python3` elsewhere. Every command
 works from the main checkout or from a worktree of it.
 
+  help                        this list
   state                       where the project stands and what comes next
   init                        work folder, state files, ignore rules, git, project/plan
   paths                       main checkout, work folder, Build's worktree, plugin
@@ -37,6 +38,9 @@ def main(argv) -> int:
     if not argv:
         return usage()
     command, args = argv[0], argv[1:]
+    if command == "help":
+        print(__doc__)
+        return 0
     if command == "hook":
         return hooks.run(args[0] if args else "", sys.stdin)
 

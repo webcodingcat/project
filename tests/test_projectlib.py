@@ -102,10 +102,21 @@ class StateTest(Folder):
     def test_done_with_checks_goes_to_check(self):
         self.started()
         build = paths.work(self.root, "BUILD.md")
-        text = docfile.set_value(docfile.read(build), "Build", "done")
-        text = text.replace("## Open manual checks\n", "## Open manual checks\n\n- UI-04 (03): looks right\n", 1)
-        docfile.write(build, text.replace("\n- none\n", "\n", 2))
-        self.assertIn("check: open manual checks", state.next_steps(state.collect(self.root, "ok")))
+        docfile.write(build, docfile.set_value(docfile.read(build), "Build", "done"))
+        self.write(".project/work/phases/03/CHECKS.md",
+                   "## UI-04 looks right\n\n- Steps: 1. open\n- Result: open\n\n"
+                   "## UI-05 also\n\n- Result: fits\n")
+        self.assertIn("check: open manual checks: UI-04 (03)", state.next_steps(state.collect(self.root, "ok")))
+        self.write(".project/work/phases/03/CHECKS.md", "## UI-04 looks right\n\n- Result: fits\n")
+        self.assertIn("delivery: milestone built and checked", state.next_steps(state.collect(self.root, "ok")))
+
+    def test_done_with_open_phase_asks_for_build(self):
+        self.started()
+        build = paths.work(self.root, "BUILD.md")
+        docfile.write(build, docfile.set_value(docfile.read(build), "Build", "done"))
+        self.write(".project/ROADMAP.md", "## Milestone 1: x\n\n- [x] 01 A (AUTH-01)\n- [ ] F1 Fixes from check\n\n"
+                                          "## Later\n\n- [ ] 09 not this\n")
+        self.assertIn("build: phases F1 wait, start /project:build", state.next_steps(state.collect(self.root, "ok")))
 
     def test_older_project_version_asks_for_upgrade(self):
         self.started()

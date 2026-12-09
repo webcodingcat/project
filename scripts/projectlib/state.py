@@ -71,6 +71,28 @@ def arrived_results(root: str) -> list[str]:
     )
 
 
+def open_checks(root: str) -> list[str]:
+    """Manual checks without a result: `<ID> (<phase>)`, from every CHECKS.md."""
+    folder = paths.work(root, "phases")
+    found = []
+    if not os.path.isdir(folder):
+        return found
+    for phase in sorted(os.listdir(folder)):
+        text = docfile.strip_comments(docfile.read(os.path.join(folder, phase, "CHECKS.md")))
+        for block in re.split(r"^## ", text, flags=re.M)[1:]:
+            result = re.search(r"^- Result:\s*(.*)$", block, re.M)
+            if result is None or result.group(1).strip().lower().startswith("open"):
+                found.append("%s (%s)" % (block.split()[0], phase))
+    return found
+
+
+def open_phases(root: str) -> list[str]:
+    """Unchecked phases in ROADMAP.md of the main checkout, outside "Later"."""
+    text = docfile.strip_comments(docfile.read(paths.project(root, "ROADMAP.md")))
+    text = re.split(r"^## Later", text, maxsplit=1, flags=re.M)[0]
+    return re.findall(r"^- \[ \] ([0-9]{2,}|[FB]\d+) ", text, re.M)
+
+
 def backlog_counts(root: str) -> dict:
     counts = {severity: 0 for severity in SEVERITIES}
     for line in docfile.strip_comments(docfile.read(paths.project(root, "BACKLOG.md"))).split("\n"):
@@ -120,7 +142,8 @@ def collect(root: str, hooks_status: str = "unknown") -> dict:
         "last_phase": docfile.value(build_text, "Last finished phase") or "-",
         "stopped_for": docfile.value(build_text, "Stopped for") or "-",
         "build_questions": questions(build_text, "Questions for the client"),
-        "checks": docfile.items(docfile.section(build_text, "Open manual checks")),
+        "checks": open_checks(root),
+        "open_phases": open_phases(root),
         "results": arrived_results(root),
         "backlog": backlog_counts(root),
         "merge_due": milestone_not_merged(root, docfile.value(build_text, "Branch")),
@@ -151,10 +174,12 @@ def next_steps(info: dict) -> list[str]:
         steps.append("clarification results arrived: " + ", ".join(info["results"]))
     if info["waiting"] not in ("none", "-", ""):
         steps.append("pending decision: " + info["waiting"])
-    if info["build"] == "done":
-        steps.append("check: open manual checks" if info["checks"] else "delivery: milestone built and checked")
-    elif info["build"] in ("none", "-") and info["checks"]:
-        steps.append("check: open manual checks")
+    if info["build"] == "done" and info["open_phases"] and not info["merge_due"]:
+        steps.append("build: phases %s wait, start /project:build" % ", ".join(info["open_phases"]))
+    elif info["build"] in ("done", "none", "-") and info["checks"]:
+        steps.append("check: open manual checks: " + ", ".join(info["checks"]))
+    elif info["build"] == "done":
+        steps.append("delivery: milestone built and checked")
     if not steps or all(s.startswith(("hooks", "merge")) for s in steps):
         steps.append("continue in mode " + info["mode"])
     return steps
